@@ -2,7 +2,19 @@
 
 Guía para quien no es programador (nº 269). Precios consultados el 28/12/2026: confirmarlos al contratar. **Nunca compartas contraseñas, claves ni tarjetas en un chat.**
 
-## Lo que se contrata
+## Solo para probar con unos amigos
+
+Sin comprar dominio, sin servicio de correo y sin Play Store: 12 USD al mes (se cobra por el tiempo usado).
+
+1. **Servidor**: en DigitalOcean, *Create › Droplets*: región Nueva York, **Ubuntu 24.04 LTS**, *Basic* de 2 GB (12 USD) y una contraseña larga. Al terminar muestra su **IP**.
+2. **Dirección gratuita**: en [duckdns.org](https://www.duckdns.org), entrar, crear un nombre (p. ej. `miobra`), escribir la IP en *current ip* y pulsar *update ip*.
+3. **Instalar**: en DigitalOcean, abrir el servidor › *Console* y pegar las dos líneas del paso 5 de la Parte 1. Como dirección, `miobra.duckdns.org`; en *Usuario SMTP*, solo Intro.
+4. **Entrar** en `https://miobra.duckdns.org`, crear la cuenta con el correo puesto en el instalador e invitar desde el proyecto › Personas: sin servicio de correo, el enlace de cada persona se manda por WhatsApp.
+
+Sin servicio de correo no se confirma el correo de las cuentas, no hay avisos de accesos nuevos y, para una contraseña olvidada, hay que usar los códigos de recuperación o `npm run admin -- reset-password <correo>`.
+Al acabar: guardar una copia de los proyectos desde la app y **borrar** el servidor (*Destroy*); apagarlo no detiene el cobro.
+
+## Lo que se contrata para publicarla
 
 | Qué | Dónde | Costo aproximado |
 |---|---|---|

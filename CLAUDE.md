@@ -235,6 +235,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   decida sobre las copias cifradas y el PIN de la app.
 - **Publicar el servidor (nº 269)**: todo preparado; falta que el usuario contrate servidor, dominio y correo (`docs/publicar.md`) y decida el nombre (existe «Vynoriq PlanMark»). Después: probar el certificado, el correo y la
   app de Play Store en su teléfono, y `serverOpen()`.
+- **Prueba con amigos (28/12/2026)**: por ahora el usuario **solo** quiere alquilar el servidor para probar con unos amigos: DigitalOcean + dirección gratuita de DuckDNS, sin correo, dominio ni Play Store
+  (`docs/publicar.md` › «Solo para probar con unos amigos»). No insistir con el nombre ni la tienda hasta que lo pida.
 - **Menú del proyecto (nº 270)**: por grupos (`NAV_GROUPS` en `app.js`), azul marino (`--side*`). La sección de miembros se llama **Personas**, no «Equipo». Se aplicó la propuesta B sin que el usuario dijera cuál: si prefiere la clara, basta cambiar `--side*`.
 - **Auditorías (nº 255 y 266)**: hechas y corregidas. Falta que el usuario haga las 8 comprobaciones del último informe en su teléfono.
 - **Planes (nº 254)**: presentación editable en https://claude.ai/artifact/95veBwz8denomi6XBHVg75 (privada, sin costos internos). Personal, Obra, Equipo y Empresa, en `docs/planes.md`. Nombres aprobados; precios por confirmar; nada aplicado en la app.

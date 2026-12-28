@@ -75,7 +75,7 @@ ask() {
 EMAIL='^[^[:space:]@,]+@[^[:space:]@,]+\.[^[:space:]@,]+$'
 
 while :; do
-  ask DOMINIO 'Dirección de la app, sin https:// (p. ej. app.midominio.pe)'
+  ask DOMINIO 'Dirección de la app, sin https:// (p. ej. app.midominio.pe o miobra.duckdns.org)'
   D=$(saved DOMINIO)
   [[ $D =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] && break
   echo 'Escríbela en minúsculas, sin https:// ni barras.'
@@ -126,7 +126,12 @@ insecure=()
 [ -z "${PLANMARK_PRUEBA:-}" ] || insecure=(-k) # prueba en local (dirección app.localhost): sin DNS y con certificado propio
 if [ -z "${PLANMARK_PRUEBA:-}" ] && { [ -z "$found" ] || [[ $ips != *" $found "* ]]; }; then
   if [ -n "$found" ]; then echo "$D apunta a $found, que no es este servidor."; else echo "$D todavía no apunta a ningún sitio."; fi
-  echo "En la web donde compraste el dominio, crea un registro de tipo A con el nombre «${D%%.*}» y el valor $(echo "$ips" | awk '{print $1}')."
+  ip=$(echo "$ips" | awk '{print $1}')
+  if [[ $D == *.duckdns.org ]]; then
+    echo "En duckdns.org, escribe $ip en «current ip» de «${D%%.*}» y pulsa «update ip»."
+  else
+    echo "En la web donde compraste el dominio, crea un registro de tipo A con el nombre «${D%%.*}» y el valor $ip."
+  fi
   fail 'Cuando esté (de unos minutos a unas horas), repite: bash instalar.sh. Tus respuestas quedan guardadas.'
 fi
 cd "$DIR/despliegue"
