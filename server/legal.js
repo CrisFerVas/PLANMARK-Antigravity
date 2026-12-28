@@ -74,7 +74,7 @@ seguridad. Algunas funciones son de prueba (beta) y pueden cambiar.</p>
 <li>Baja hasta <strong>Eliminar la cuenta</strong> y pulsa <strong>Eliminar mi cuenta</strong>.</li>
 <li>Escribe tu contraseña para confirmar.</li>
 </ol>
-<p>Si eres la única persona que administra un proyecto compartido, antes nombra a otra en Equipo o elimina el proyecto.</p>
+<p>Si eres la única persona que administra un proyecto compartido, antes nombra a otra en Personas o elimina el proyecto.</p>
 <p>¿No puedes entrar? Escribe a ${mail} desde el correo de la cuenta, con el asunto «Eliminar mi cuenta», y se borrará en un plazo máximo de 10 días hábiles.</p>
 <h2>Qué se borra</h2>
 <ul><li>Tu nombre, correo, contraseña, sesiones y registro de accesos.</li><li>Tus copias de seguridad en el servidor.</li>

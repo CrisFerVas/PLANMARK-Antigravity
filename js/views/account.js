@@ -232,7 +232,7 @@ export async function renderAccount(view) {
         <p class="small">Esto <strong>no se puede deshacer</strong>. Perderás el acceso a todos tus proyectos; los que solo usas tú se eliminarán del servidor
           (exporta antes una copia desde Ajustes si la quieres).</p>
         ${me?.blockingProjects?.length ? `<p class="auth-error">Eres el único administrador de: <strong>${esc(me.blockingProjects.join(', '))}</strong>.
-          Dale el rol de administrador a otra persona (Equipo › Acceso a la aplicación) o elimina el proyecto primero.</p>` : ''}
+          Dale el rol de administrador a otra persona (Personas › Acceso a la aplicación) o elimina el proyecto primero.</p>` : ''}
         ${passwordField({ label: 'Tu contraseña (para confirmar)' })}`,
       submitLabel: 'Eliminar cuenta',
       danger: true,

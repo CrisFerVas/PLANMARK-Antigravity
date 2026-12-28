@@ -20,9 +20,12 @@
   --fab: #eec14f;
   --on-fab: #012357;
   --fill: #e0ac2b;
-  --side: #ffffff;
-  --side-text: #28415f;
-  --side-on: #014fae;
+  --side: #0a2347;
+  --side-text: #dfe8f5;
+  --side-muted: #a3b7d3;
+  --side-line: #21406f;
+  --side-hover: #15366a;
+  --side-on: #0a54b2;
   --side-on-text: #ffffff;
   --side-on-icon: #eec14f;
   --danger: #a93226;
@@ -48,8 +51,9 @@
   --accent-soft: #1b3557;
   --accent-hover: #e2f7ff;
   --fill: #eec14f;
-  --side: #0c1424;
-  --side-text: #c3d0e0;
+  --side: #0b1930;
+  --side-line: #223857;
+  --side-hover: #172c4d;
   --danger: #e0776c;
   --danger-soft: #3d2623;
   --danger-text: #e0776c;
@@ -140,12 +144,9 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 .sidebar {
   position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--border); display: flex; flex-direction: column;
 }
-.sidebar .brand { padding: 0 8px; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-item { display: flex; align-items: center; }
-.nav-item:hover { color: var(--text); }
 
-.nav-icon { text-align: center; }
 .content { padding: 24px 28px 40px; min-width: 0; }
 .shell-full .content { padding: 0; height: 100vh; overflow: hidden; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
@@ -767,23 +768,13 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .topbar .icon-btn:hover, .appbar .icon-btn:hover { background: var(--surface-2); border-color: transparent; }
 
 /* Menú lateral */
-.sidebar { padding: 0; gap: 0; overflow-y: auto; background: var(--surface); }
+.sidebar { overflow-y: auto; }
 .sidebar-head {
-  display: flex; align-items: center; gap: 8px; min-height: 60px; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px 18px;
-  background: var(--bar); color: var(--bar-text); position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 4px; flex: none; min-height: 60px; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px;
+  position: sticky; top: 0; z-index: 1;
 }
-.sidebar-head strong { flex: 1; min-width: 0; font-size: 1.12rem; letter-spacing: .02em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.sidebar-head .icon-btn { color: inherit; }
-.sidebar .nav { gap: 0; padding: 0; }
-.nav-item { gap: 18px; padding: 0 18px; min-height: 50px; border-radius: 0; color: var(--text); font-weight: 500; border-bottom: 1px solid var(--border); }
-.nav-item:hover { background: var(--surface-2); }
-.nav-item.active { background: var(--accent); color: var(--on-accent); }
-.nav-item.active .nav-count { color: var(--on-accent); }
-.nav-icon { width: 24px; display: grid; place-items: center; color: inherit; opacity: .9; }
-.nav-count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-.nav-title { padding: 14px 18px 8px; font-size: .95rem; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--border); }
-.sidebar-foot { padding: 14px 18px calc(14px + env(safe-area-inset-bottom, 0px)); gap: 12px; border-top: 0; margin-top: auto; }
-.sidebar-foot .nav-item { margin: 0 -18px -14px; border-top: 1px solid var(--border); border-bottom: 0; color: var(--muted); }
+.nav-icon { width: 22px; flex: none; display: grid; place-items: center; }
+.nav-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 
 /* Barra superior del móvil (cada sección) */
 .appbar { display: none; }
@@ -1483,22 +1474,47 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 /* =========================================================================
    Estructura (nº 225): menú lateral, lista del visor y ficha de tarea pegados al borde, planos y opacos.
    ========================================================================= */
-.sidebar { background: var(--side); }
-.sidebar .sidebar-foot { background: transparent; }
-.sidebar .nav { padding: 4px 8px; gap: 2px; }
-.sidebar .nav-item { color: var(--side-text); background: transparent; border-bottom: 0; border-radius: var(--radius); font-weight: 500; }
-.sidebar > .nav-item { margin: 4px 8px 0; }
-.sidebar .nav-item.active, .sidebar .nav-item.active .nav-count { background: var(--side-on); color: var(--side-on-text); box-shadow: none; }
-.sidebar .nav-title { background: transparent; border-bottom: 0; padding: 14px 22px 4px; font-size: .8rem; font-weight: 600; color: var(--muted); }
-.sidebar .sidebar-foot .nav-item { border-top: 0; }
-@media (hover: hover) { .sidebar .nav-item:hover:not(.active) { background: var(--surface-2); color: var(--text); } }
+/* Menú del proyecto (nº 270): azul marino en los dos temas, por grupos que se pliegan */
+.sidebar { background: var(--side); color: var(--side-text); }
+.project-switch {
+  display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--radius);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.project-switch strong { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.project-switch svg { width: 18px; height: 18px; flex: none; }
+.project-switch[aria-expanded="true"] svg, .nav-group.closed .nav-title svg { transform: rotate(180deg); }
+.project-list { flex: none; max-height: 45vh; overflow-y: auto; padding: 6px 0; border-bottom: 1px solid var(--side-line); }
+.project-list .nav-item > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .nav-group { flex: none; padding: 6px 0; }
+.sidebar .nav-group + .nav-group { border-top: 1px solid var(--side-line); }
+.sidebar .nav-title {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 32px; padding: 0 18px; border: 0; background: transparent; cursor: pointer;
+  color: var(--side-muted); font: inherit; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: left;
+}
+.sidebar .nav-title svg { width: 16px; height: 16px; flex: none; }
+.sidebar .nav { gap: 1px; }
+.sidebar .nav-item { gap: 13px; flex: none; min-height: 34px; margin: 0 8px; padding: 0 11px; border-radius: var(--radius); color: var(--side-text); font-weight: 500; }
+.sidebar .nav-item svg { width: 20px; height: 20px; }
+.sidebar .nav-item.active { background: var(--side-on); color: var(--side-on-text); }
+.sidebar .nav-count { color: var(--side-muted); font-size: .88rem; }
+.sidebar .active .nav-count { color: inherit; }
+.sidebar .nav-count.late { min-width: 22px; padding: 1px 7px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-weight: 600; text-align: center; }
+/* Plegado: queda a la vista la sección en la que se está */
+.nav-group.closed .nav-item:not(.active) { display: none; }
+.sidebar .sidebar-foot { gap: 8px; flex: none; margin-top: auto; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--side-line); }
+.sidebar-foot > :is(.nav-role, .sync-badge, .user-menu) { margin: 0 18px; }
+.sidebar-foot .link { color: var(--side-text); }
+.nav-role { color: var(--side-muted); }
+.sidebar .sync-badge { background: transparent; border-color: var(--side-line); color: var(--side-text); }
+.sidebar .beta-tag { color: var(--side-muted); border-color: currentColor; }
+.sidebar :focus-visible { outline-color: var(--bar-line); }
+@media (hover: hover) and (pointer: fine) {
+  .sidebar .nav-item:hover:not(.active), .sidebar .nav-title:hover { background: var(--side-hover); }
+  .project-switch:hover { background: var(--bar-hover); }
+}
 @media (min-width: 901px) {
-  .shell > .sidebar { z-index: 5; overflow: hidden auto; scrollbar-width: thin; border-right: 1px solid var(--border); }
+  .shell > .sidebar { z-index: 5; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--side-line) transparent; border-right: 1px solid var(--side-line); }
   .shell.viewer-focus > .sidebar { border-width: 0; }
-  .shell > .sidebar .sidebar-head { padding-top: 14px; }
-  .shell > .sidebar .nav-item { min-height: 42px; padding: 0 14px; }
-  .shell > .sidebar .sidebar-foot { padding: 8px 8px 12px; gap: 2px; border-top: 1px solid var(--border); }
-  .shell > .sidebar .sidebar-foot .nav-item { margin: 0; }
   .drawer { border-left: 1px solid var(--border); box-shadow: var(--shadow-lg); }
 }
 @media (max-width: 900px) {
@@ -1507,8 +1523,8 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
     transform: translateX(-100%); visibility: hidden; transition: transform .15s var(--ease-mac), visibility 0s .15s;
   }
   .nav-open .sidebar { transform: none; visibility: visible; box-shadow: var(--shadow-lg); transition: transform .15s var(--ease-mac); }
-  .sidebar .nav-item { min-height: 46px; padding: 0 14px; }
-  .sidebar .sidebar-foot .nav-item { margin: 0 -10px; }
+  .sidebar .nav-item { min-height: 44px; }
+  .sidebar .nav-title { min-height: 40px; }
 }
 
 .folder-body { background: var(--bg); }
@@ -2853,7 +2869,7 @@ svg.runs .run-vertex.first { r: calc(var(--px, 1) * 7px); fill: var(--rc); }
 }
 /* Aviso de función en pruebas */
 .beta-tag { display: inline-block; padding: 2px 7px; border-radius: var(--radius-sm); border: 1px solid currentColor; font-size: .68rem; font-weight: 700; line-height: 1.3; vertical-align: middle; }
-.nav-item .beta-tag, .sidebar .beta-tag { margin-left: auto; opacity: .8; }
+.nav-item .beta-tag, .sidebar .beta-tag { margin-left: auto; }
 h1 .beta-tag { margin-left: 8px; }
 .run-scale { align-self: flex-start; border: 0; padding: 4px 0; background: none; color: var(--accent); font: 600 .8rem var(--font); text-decoration: underline; cursor: pointer; }
 /* Con muchas partidas el menú se desplaza por dentro y nunca se sale de la pantalla (en horizontal quedaba fuera) */

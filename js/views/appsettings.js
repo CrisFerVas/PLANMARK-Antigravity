@@ -91,7 +91,7 @@ export async function renderAppSettings(view, section = '') {
           <form id="user-form" class="profile-form">
             <div class="profile-preview" aria-live="polite">
               <span class="profile-avatar" id="profile-avatar"></span>
-              <span><strong id="profile-name"></strong><small id="profile-sub"></small><small class="muted">Así te verán en Equipo, Tareas y el Panel</small></span>
+              <span><strong id="profile-name"></strong><small id="profile-sub"></small><small class="muted">Así te verán en Personas, Tareas y el Panel</small></span>
             </div>
             <label class="field"><span>Nombre *</span><input name="name" required value="${esc(server ? session.user.name : userName() === 'Yo' ? '' : userName())}" ${server ? 'readonly' : ''} autocomplete="name" /></label>
             <div class="row2">
@@ -102,7 +102,7 @@ export async function renderAppSettings(view, section = '') {
               <label class="field"><span>Email</span><input type="email" name="email" value="${esc(server ? session.user.email : profile.email)}" ${server ? 'readonly' : ''} autocomplete="email" inputmode="email" /></label>
               <label class="field"><span>Teléfono</span><input type="tel" name="phone" value="${esc(profile.phone)}" autocomplete="tel" inputmode="tel" placeholder="Ej. +51 987 654 321" /></label>
             </div>
-            <label class="check"><input type="checkbox" name="inTeams" ${profile.inTeams ? 'checked' : ''} /> Aparecer con estos datos en el Equipo de todos mis proyectos</label>
+            <label class="check"><input type="checkbox" name="inTeams" ${profile.inTeams ? 'checked' : ''} /> Aparecer con estos datos en Personas de todos mis proyectos</label>
             ${server ? '<p class="muted small">El nombre y el email son los de tu cuenta: se cambian en <a href="#/account">Mi cuenta</a>.</p>' : ''}
             <div class="row-gap"><button class="btn btn-primary">Guardar</button></div>
           </form>
@@ -229,7 +229,7 @@ export async function renderAppSettings(view, section = '') {
     if (!server) setUserName(name);
     setUserProfile(next);
     const n = next.inTeams ? await syncSelfMember(before, { name, ...next, email: server ? session.user.email : next.email }) : 0;
-    toast(n ? `Perfil guardado · actualizado en el Equipo de ${n} proyecto${n > 1 ? 's' : ''}` : 'Perfil guardado', 'ok', { important: true, key: 'profile' });
+    toast(n ? `Perfil guardado · actualizado en Personas de ${n} proyecto${n > 1 ? 's' : ''}` : 'Perfil guardado', 'ok', { important: true, key: 'profile' });
   });
 
   // Avisos, copia

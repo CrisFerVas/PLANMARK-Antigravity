@@ -32,7 +32,7 @@ buscar el nombre en Indecopi. Cambiar de dirección después obliga a pasar los 
    Pregunta la dirección, el nombre y correo de contacto, quién puede registrarse y los datos de Brevo; al final manda un correo de prueba. Si algo falta se puede repetir: recuerda lo contestado.
 6. **Entrar**: abrir `https://app.tudominio.pe`, crear la cuenta con el correo indicado y, en el menú de Chrome, *Instalar app*.
 7. **Pasar los proyectos del teléfono**: en la app de siempre, ⚙ › Copia de seguridad › **Guardar copia**; en la nueva, ⚙ › Copia de seguridad › **Restaurar copia**. No borrar la app antigua hasta comprobar que está todo.
-8. **Invitar**: en el proyecto, Equipo › Acceso al proyecto › Invitar (correo y rol). No necesitan Play Store: abren el enlace, crean su cuenta y ya comparten la obra.
+8. **Invitar**: en el proyecto, Personas › Acceso al proyecto › Invitar (correo y rol). No necesitan Play Store: abren el enlace, crean su cuenta y ya comparten la obra.
 
 Poner una versión nueva: `bash /opt/planmark/despliegue/actualizar.sh` (si la nueva no arranca, vuelve sola a la anterior). Mantenimiento y copias: [`seguridad/servidor.md`](seguridad/servidor.md).
 Si el repositorio pasa a ser privado, el servidor necesitará una clave de lectura para descargar las versiones.

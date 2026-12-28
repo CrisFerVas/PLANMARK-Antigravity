@@ -1235,7 +1235,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
       const blocking = blockingProjects(user.id);
       if (blocking.length) {
-        throw new HttpError(409, `Eres el único administrador de: ${blocking.join(', ')}. Nombra a otro administrador (Equipo › Acceso) o elimina el proyecto antes de borrar tu cuenta.`);
+        throw new HttpError(409, `Eres el único administrador de: ${blocking.join(', ')}. Nombra a otro administrador (Personas › Acceso) o elimina el proyecto antes de borrar tu cuenta.`);
       }
       store.transaction(() => {
         for (const m of q.membershipsOf.all(user.id)) {

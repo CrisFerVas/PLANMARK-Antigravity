@@ -2670,3 +2670,11 @@ en el mismo commit que el cambio.
     - **Probado**: instalador (con apt, ufw y systemd simulados), Compose completo de verdad con HTTPS de Caddy (certificado local), actualización buena y rota, y dos teléfonos simulados contra ese servidor (registro, invitación y
       tarea compartida). El `.aab` compila y se revisó su contenido. **Sin probar**: una máquina real, el certificado de Let's Encrypt, un envío real con Brevo y la app en un teléfono.
     - Pruebas: 2 nuevas en `hardening.test.js`.
+
+270. **Menú del proyecto por grupos (v276)**. El usuario mandó una captura del menú de Fieldwire y pidió organizar el nuestro de forma parecida; vio dos propuestas (A clara, B azul marino) y pidió aplicarlo sin decir cuál: se aplicó
+    la recomendada, la **B**.
+    - Grupos que se pliegan y se recuerdan en el dispositivo (`obraplan.navClosed`): Trabajo en obra, Instalaciones, Gestión del proyecto y Tareas. Plegado, la sección en la que se está sigue a la vista.
+    - Tocar el nombre del proyecto abre la lista para pasar a otro, en la misma sección. La Papelera pasa a Gestión del proyecto y las vencidas llevan su número en rojo.
+    - **«Equipo» se llama ahora «Personas»** (se confundía con «Equipos»); la dirección sigue siendo `#/p/:id/team`. Iconos repetidos cambiados: Tableros, Por verificar y Todas las tareas.
+    - Azul marino en los dos temas (`--side*`), filas de 34 px en PC y 44 px en teléfono. Las reglas antiguas del menú se quitaron de `styles.css`.
+    - Pruebas: `projectnav.test.mjs`, en teléfono y PC.

@@ -32,18 +32,35 @@ import { startSelectMenus } from './core/selectmenu.js';
 
 const app = document.getElementById('app');
 
-const NAV = [
-  { id: 'dashboard', label: 'Panel', icon: 'dashboard' },
-  { id: 'plans', label: 'Planos', icon: 'plans' },
-  { id: 'tasks', label: 'Tareas', icon: 'tasks' },
-  { id: 'equipment', label: 'Equipos', icon: 'fan' },
-  { id: 'boards', label: 'Tableros', icon: 'grid' },
-  { id: 'metrados', label: 'Metrados', icon: 'tape', beta: true },
-  { id: 'models', label: 'Modelos 3D', icon: 'cube' },
-  { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
-  { id: 'team', label: 'Equipo', icon: 'team' },
-  { id: 'settings', label: 'Ajustes', icon: 'settings' },
+/** Menú del proyecto por grupos que se pliegan (nº 270). */
+const NAV_GROUPS = [
+  { id: 'field', label: 'Trabajo en obra', items: [
+    { id: 'plans', label: 'Planos', icon: 'plans' },
+    { id: 'tasks', label: 'Tareas', icon: 'tasks' },
+    { id: 'forms', label: 'Partes e inspecciones', icon: 'forms' },
+    { id: 'models', label: 'Modelos 3D', icon: 'cube' },
+  ] },
+  { id: 'systems', label: 'Instalaciones', items: [
+    { id: 'equipment', label: 'Equipos', icon: 'fan' },
+    { id: 'boards', label: 'Tableros', icon: 'sidepanel' },
+    { id: 'metrados', label: 'Metrados', icon: 'tape', beta: true },
+  ] },
+  { id: 'manage', label: 'Gestión del proyecto', items: [
+    { id: 'dashboard', label: 'Panel', icon: 'dashboard' },
+    { id: 'team', label: 'Personas', icon: 'team' }, // no «Equipo»: se confundía con «Equipos»
+    { id: 'settings', label: 'Ajustes', icon: 'settings' },
+    { id: 'trash', label: 'Papelera', icon: 'trash' },
+  ] },
 ];
+const SECTION = Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items).map((n) => [n.id, n]));
+const NAV_CLOSED_KEY = 'obraplan.navClosed'; // grupos plegados en este dispositivo
+function closedGroups() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(NAV_CLOSED_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
 
 /** Accesos directos a la lista de tareas con un filtro (menú lateral), con su número. */
 function taskShortcuts(ctx) {
@@ -51,11 +68,78 @@ function taskShortcuts(ctx) {
   const me = session.mode === 'server' && session.user ? ctx.members.find((m) => (m.email || '').toLowerCase() === session.user.email.toLowerCase()) : null;
   return [
     me && { id: 'mine', label: 'Mis tareas', icon: 'star', n: open.filter((t) => t.assigneeId === me.id).length, q: `assignee=${me.id}` },
-    { id: 'open', label: 'Tareas abiertas', icon: 'open', n: open.length, q: 'status=open' },
-    { id: 'overdue', label: 'Vencidas', icon: 'alert', n: open.filter(isOverdue).length, q: 'overdue=1' },
-    { id: 'verify', label: 'Por verificar', icon: 'clock', n: ctx.tasks.filter((t) => t.status === 'done').length, q: 'status=done' },
-    { id: 'all', label: 'Todas las tareas', icon: 'grid', n: ctx.tasks.length, q: 'status=all' },
+    { id: 'open', label: 'Abiertas', icon: 'open', n: open.length, q: 'status=open' },
+    { id: 'overdue', label: 'Vencidas', icon: 'alert', late: true, n: open.filter(isOverdue).length, q: 'overdue=1' },
+    { id: 'verify', label: 'Por verificar', icon: 'check', n: ctx.tasks.filter((t) => t.status === 'done').length, q: 'status=done' },
+    { id: 'all', label: 'Todas las tareas', icon: 'list', n: ctx.tasks.length, q: 'status=all' },
   ].filter(Boolean);
+}
+
+function sidebarHTML(ctx, section, query) {
+  const base = `#/p/${ctx.project.id}`;
+  const closed = closedGroups();
+  const link = (href, active, item, extra = '') => `
+            <a href="${href}" class="nav-item ${active ? 'active' : ''}" ${active ? 'aria-current="page"' : ''}>
+              <span class="nav-icon">${icon(item.icon)}</span><span>${item.label}</span>${extra}
+            </a>`;
+  const extraOf = (n) => (n.beta ? '<span class="beta-tag">Beta</span>' : n.id === 'trash' && ctx.trashTotal() ? `<span class="nav-count">${ctx.trashTotal()}</span>` : '');
+  const groups = [
+    ...NAV_GROUPS.map((g) => ({ ...g, html: g.items.map((n) => link(`${base}/${n.id}`, section === n.id && !(n.id === 'tasks' && query), n, extraOf(n))).join('') })),
+    { id: 'tasks', label: 'Tareas', html: taskShortcuts(ctx).map((t) => link(`${base}/tasks?${t.q}`, section === 'tasks' && query === t.q, t,
+      `<span class="nav-count ${t.late && t.n ? 'late' : ''}">${t.n}</span>`)).join('') },
+  ];
+  return `<aside class="sidebar" aria-label="Menú del proyecto">
+        <div class="sidebar-head">
+          <a href="#/" class="icon-btn" title="Todos los proyectos" aria-label="Todos los proyectos">${icon('home')}</a>
+          <button type="button" class="project-switch" data-projects aria-expanded="false" title="Cambiar de proyecto">
+            <strong>${esc(ctx.project.name)}</strong>${icon('chevronDown')}
+          </button>
+        </div>
+        <nav class="project-list" aria-label="Proyectos" hidden></nav>
+        ${groups.map((g) => `
+        <section class="nav-group ${closed.has(g.id) ? 'closed' : ''}">
+          <button type="button" class="nav-title" data-nav-group="${g.id}" aria-expanded="${!closed.has(g.id)}"><span>${g.label}</span>${icon('chevronUp')}</button>
+          <nav class="nav" aria-label="${g.label}">${g.html}
+          </nav>
+        </section>`).join('')}
+        <div class="sidebar-foot">
+          ${session.mode === 'server' ? `<span class="small nav-role">Tu rol: ${esc(ROLE_LABELS[roleOf(ctx.project.id)])}</span>` : ''}
+          ${syncBadge()}
+          ${userMenu()}
+          <a href="#/config" class="nav-item"><span class="nav-icon">${icon('settings')}</span><span>Configuración de la app</span></a>
+        </div>
+      </aside>`;
+}
+
+/** Plegar los grupos (se recuerda) y, al tocar el nombre del proyecto, la lista para pasar a otro. */
+function bindSidebar(project, section, scrollTop) {
+  const side = app.querySelector('.sidebar');
+  side.scrollTop = scrollTop; // al cambiar de sección el menú no salta arriba
+  side.querySelectorAll('[data-nav-group]').forEach((btn) => btn.addEventListener('click', () => {
+    const isClosed = btn.parentElement.classList.toggle('closed');
+    btn.setAttribute('aria-expanded', String(!isClosed));
+    const closed = closedGroups();
+    if (isClosed) closed.add(btn.dataset.navGroup);
+    else closed.delete(btn.dataset.navGroup);
+    try {
+      localStorage.setItem(NAV_CLOSED_KEY, JSON.stringify([...closed]));
+    } catch {
+      /* sin almacenamiento: solo hasta cambiar de pantalla */
+    }
+  }));
+  const btn = side.querySelector('[data-projects]');
+  const list = side.querySelector('.project-list');
+  btn.addEventListener('click', async () => {
+    const show = list.hidden;
+    if (show) {
+      const others = (await db.all('projects')).filter((p) => p.id !== project.id).sort((a, b) => b.updatedAt - a.updatedAt);
+      list.innerHTML = `${others.map((p) => `<a href="#/p/${p.id}/${SECTION[section] ? section : 'plans'}" class="nav-item"><span>${esc(p.name)}</span></a>`).join('')}
+        <a href="#/" class="nav-item"><span class="nav-icon">${icon('back')}</span><span>Todos los proyectos</span></a>`;
+      side.scrollTop = 0;
+    }
+    list.hidden = !show;
+    btn.setAttribute('aria-expanded', String(show));
+  });
 }
 
 /** Menú desplegable ⚙ (arriba a la derecha): atajos a la configuración de la app. */
@@ -280,8 +364,7 @@ async function route() {
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
-  const shortcuts = taskShortcuts(ctx);
-  const sectionLabel = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
+  const sectionLabel = SECTION[section]?.label || '';
   // Deslizando entre planos se conserva la pantalla y solo se cambia el visor (nº 243): el plano a la vista no desaparece ni un fotograma
   const keepShell = reuse && fullBleed && !!document.querySelector('#view > .viewer');
   // Al abrir un plano, la pantalla de antes sigue a la vista hasta que el plano está listo: aparece de una vez, sin blanco (nº 256)
@@ -289,37 +372,10 @@ async function route() {
     await prepareOpen(ctx.sheet(rest[0]));
     if (token !== renderToken) return;
   }
+  const menuScroll = document.querySelector('.sidebar')?.scrollTop || 0;
   if (!keepShell) app.innerHTML = `
     <div class="shell ${fullBleed ? 'shell-full' : ''}">
-      <aside class="sidebar" aria-label="Menú del proyecto">
-        <div class="sidebar-head">
-          <strong title="${esc(ctx.project.name)}">${esc(ctx.project.name)}</strong>
-          <a href="#/" class="icon-btn" title="Todos los proyectos" aria-label="Todos los proyectos">${icon('home')}</a>
-        </div>
-        <nav class="nav">
-          ${NAV.map((n) => `
-            <a href="#/p/${projectId}/${n.id}" class="nav-item ${section === n.id && !(n.id === 'tasks' && query) ? 'active' : ''}">
-              <span class="nav-icon">${icon(n.icon)}</span><span>${n.label}</span>${n.beta ? '<span class="beta-tag">Beta</span>' : ''}
-            </a>`).join('')}
-        </nav>
-        <a href="#/p/${projectId}/trash" class="nav-item ${section === 'trash' ? 'active' : ''}" data-trash-link>
-          <span class="nav-icon">${icon('trash')}</span><span>Papelera</span>${ctx.trashTotal() ? `<span class="nav-count">${ctx.trashTotal()}</span>` : ''}
-        </a>
-        <div class="nav-title">Tareas</div>
-        <nav class="nav">
-          ${shortcuts.map((t) => `
-            <a href="#/p/${projectId}/tasks?${t.q}" class="nav-item ${section === 'tasks' && query === t.q ? 'active' : ''}">
-              <span class="nav-icon">${icon(t.icon)}</span><span>${t.label}</span><span class="nav-count">${t.n}</span>
-            </a>`).join('')}
-        </nav>
-        <div class="sidebar-foot">
-          ${session.mode === 'server' ? `<span class="muted small">Tu rol: ${esc(ROLE_LABELS[roleOf(projectId)])}</span>` : ''}
-          ${syncBadge()}
-          ${userMenu()}
-          <a href="#/config" class="nav-item"><span class="nav-icon">${icon('settings')}</span><span>Configuración de la app</span></a>
-          <a href="#/" class="nav-item"><span class="nav-icon">${icon('back')}</span><span>Todos los proyectos</span></a>
-        </div>
-      </aside>
+      ${sidebarHTML(ctx, section, query)}
       <main class="content">
         ${fullBleed ? '' : `
         <header class="appbar">
@@ -337,10 +393,11 @@ async function route() {
     </div>`;
   if (!keepShell) {
     app.querySelector('[data-drawer]')?.addEventListener('click', openDrawer);
+    bindSidebar(ctx.project, section, menuScroll);
     bindChrome();
   }
   const view = document.getElementById('view');
-  const label = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
+  const label = SECTION[section]?.label || '';
   document.title = `${label} · ${ctx.project.name} · PlanMark`;
 
   const renderers = {
