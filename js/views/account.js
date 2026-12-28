@@ -111,6 +111,7 @@ export async function renderAccount(view) {
         <h3>Tus datos</h3>
         <p class="muted small">Un archivo con lo que el servidor guarda de ti: cuenta, proyectos, dispositivos y actividad.</p>
         <button class="btn" id="my-data" type="button">Descargar mis datos</button>
+        <p class="small"><a class="link" href="privacidad" target="_blank" rel="noopener">Política de privacidad</a> · <a class="link" href="terminos" target="_blank" rel="noopener">Términos</a></p>
         <hr />
         <h3 class="text-danger">Eliminar la cuenta</h3>
         <p class="muted small" id="delete-help">Se borra tu cuenta y pierdes el acceso a todos los proyectos. Los proyectos en los que solo estás tú se eliminan del servidor.</p>

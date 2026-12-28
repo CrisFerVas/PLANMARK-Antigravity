@@ -2,6 +2,8 @@
 
 Todo lo de aquí es gratis salvo el alojamiento y el dominio.
 
+**Lo más fácil**: `despliegue/instalar.sh` hace los pasos 1 y 2 preguntando ([`../publicar.md`](../publicar.md)). Lo que sigue es para hacerlo a mano.
+
 ## 1. Preparar la máquina (Ubuntu)
 
 ```bash

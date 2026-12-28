@@ -247,3 +247,44 @@ test('arranque seguro: permisos de Node al mínimo, carpeta cerrada y avisos', {
     await new Promise((r) => child.once('exit', r));
   }
 });
+
+// ---------- Publicación (nº 269) ----------
+const PRINT = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(2, '0')).join(':');
+
+test('privacidad, términos y eliminar la cuenta: páginas públicas con los datos de quien publica, sin permitir código', async () => {
+  const r = await start({ legal: { name: 'Obras <b>S.A.C.', contact: 'hola@x.test', place: 'Estados Unidos' }, android: { pkg: 'pe.planmark.app', prints: PRINT } });
+  for (const p of ['/privacidad', '/terminos/', '/eliminar-cuenta']) {
+    const res = await r.call('GET', p);
+    assert.equal(res.status, 200, p);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+    assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+    assert.match(res.body, /PlanMark/);
+    assert.match(res.body, /mailto:hola@x\.test/);
+    assert.doesNotMatch(res.body, /<b>S\.A\.C|undefined|<script/);
+  }
+  assert.match((await r.call('GET', '/privacidad')).body, /Obras &lt;b&gt;S\.A\.C\.[\s\S]*fuera del Perú/);
+  const links = await r.call('GET', '/.well-known/assetlinks.json');
+  assert.equal(links.headers.get('content-type'), 'application/json');
+  const [entry] = JSON.parse(links.body);
+  assert.deepEqual(entry.target, { namespace: 'android_app', package_name: 'pe.planmark.app', sha256_cert_fingerprints: [PRINT.toUpperCase()] });
+  // Sin configurar: las páginas siguen, y no se anuncia ninguna app
+  assert.equal((await s.call('GET', '/privacidad')).status, 200);
+  assert.equal((await s.call('GET', '/.well-known/assetlinks.json')).status, 404);
+  await assert.rejects(start({ android: { pkg: 'pe.planmark.app', prints: 'AA:BB' } }), /ANDROID_HUELLA/);
+});
+
+test('servidor en pruebas (CUENTAS): solo se registran los correos de la lista y las personas invitadas', async () => {
+  const r = await start({ allowed: new Set(['jefa@x.test']) });
+  const reg = (email, invite) => r.call('POST', '/api/register', { body: { email, name: 'Ana Ríos', password: PW, invite } });
+  const no = await reg('extrana@x.test');
+  assert.equal(no.status, 403);
+  assert.match(no.body.error, /solo por invitación/);
+  const boss = await reg('Jefa@X.test');
+  assert.equal(boss.status, 201);
+  const change = { store: 'projects', id: 'obra1', op: 'put', rev: Date.now(), data: { id: 'obra1', name: 'Obra' } };
+  assert.equal((await r.call('POST', '/api/sync', { token: boss.body.token, body: { cursors: {}, changes: [change] } })).status, 200);
+  const inv = await r.call('POST', '/api/projects/obra1/access', { token: boss.body.token, body: { email: 'ana@x.test', role: 'miembro' } });
+  assert.equal(inv.status, 201, JSON.stringify(inv.body));
+  assert.equal((await reg('otra@x.test', inv.body.token)).status, 403, 'la invitación es de otra persona');
+  assert.equal((await reg('ana@x.test')).status, 201, 'invitada, aunque entre sin el enlace');
+});

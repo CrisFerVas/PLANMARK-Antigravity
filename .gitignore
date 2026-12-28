@@ -9,6 +9,11 @@ android/app/build/
 android/build/
 android/.gradle/
 android/*.apk
+android/*.aab
+android/play/app/build/
+android/play/build/
+android/play/.gradle/
+*.keystore
 android/app/demo.keystore
 android/local.properties
 respaldos/

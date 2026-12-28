@@ -73,6 +73,9 @@ Variables de entorno:
 | `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
 | `PROJECT_QUOTA_GB` | 50 | Espacio de archivos por proyecto (0 = sin límite) |
 | `MIN_FREE_GB` | 1 | Lo que se deja siempre libre en el disco: al llegar ahí solo se paran las subidas de archivos |
+| `CUENTAS` | (cualquiera) | Correos que pueden crear cuenta sin invitación, separados por comas |
+| `RESPONSABLE`, `CONTACTO`, `DOMICILIO`, `PAIS_DATOS` | (no) | Datos que salen en `/privacidad`, `/terminos` y `/eliminar-cuenta` |
+| `ANDROID_PAQUETE`, `ANDROID_HUELLA` | (no) | Unen la web con la app de Play Store |
 | `SNAPSHOT_DAYS` | 7 | Copias diarias de la base de datos en `DATA_DIR/snapshots` (0 = ninguna). Los archivos (planos, fotos) necesitan la copia del disco del alojamiento |
 
 **Copia en la nube**: (en la app sale «En proceso»; se activa en `serverOpen`, `js/backup/backupui.js`): cada usuario guarda copias en el servidor, solas cada 2 h
@@ -92,6 +95,7 @@ npm run admin -- reset-password persona@empresa.com [horas]
 npm run admin -- users          # lista de cuentas
 npm run admin -- actividad [email] [cuántos]   # registro de seguridad: accesos, contraseñas, permisos
 npm run admin -- quitar-dos-pasos <email>      # perdió el teléfono y los códigos
+npm run admin -- probar-correo <email>         # comprueba el servicio de correo
 ```
 
 Con Docker:
@@ -100,6 +104,8 @@ Con Docker:
 docker build -t obraplan .
 docker run -p 3000:3000 -v obraplan-data:/data obraplan
 ```
+
+**Para publicarla paso a paso** (servidor, dominio, correo y Play Store): [`docs/publicar.md`](docs/publicar.md); `despliegue/instalar.sh` lo instala todo en un Ubuntu vacío.
 
 **Para un servidor abierto a internet**, seguir [`docs/seguridad/servidor.md`](docs/seguridad/servidor.md): `despliegue/` trae Docker Compose con HTTPS
 automático y gratis (Caddy). Sin Docker, `npm run start:seguro` arranca con los permisos de Node al mínimo.

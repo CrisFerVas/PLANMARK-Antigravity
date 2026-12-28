@@ -5,6 +5,8 @@
 // Correos (nº 251): SMTP_URL (smtps://usuario:clave@servidor:465), MAIL_FROM («PlanMark <avisos@tudominio.pe>») y APP_URL (dirección
 // pública de la app, https://…). Con ellos se envían las invitaciones y se exige confirmar el email; sin ellos, se reparte el enlace.
 // Espacio (nº 267): PROJECT_QUOTA_GB (archivos por proyecto, 50 por defecto; 0 = sin límite) y MIN_FREE_GB (lo que se deja libre en el disco, 1).
+// Publicación (nº 269): CUENTAS (correos que pueden registrarse sin invitación, separados por comas; vacío = cualquiera), RESPONSABLE, CONTACTO,
+// DOMICILIO y PAIS_DATOS (textos de /privacidad, /terminos y /eliminar-cuenta), ANDROID_PAQUETE y ANDROID_HUELLA (app de Play Store).
 // Para un servidor abierto a internet, arrancar con `npm run start:seguro` o Docker y seguir docs/seguridad/servidor.md.
 // Límites contra abusos (nº 217): IP_LIMIT (accesos por IP cada 10 min, 30), API_LIMIT (peticiones sin sesión por IP y minuto,
 // 1200), USER_LIMIT (peticiones por sesión y minuto, 600). Subir IP_LIMIT solo en un servidor de pruebas de carga, nunca en el real.
@@ -39,7 +41,13 @@ if (SMTP_URL) {
 const trustProxy = /^\d+$/.test(process.env.TRUST_PROXY || '') ? Number(process.env.TRUST_PROXY) : /^(true|yes|si|sí)$/i.test(process.env.TRUST_PROXY || '');
 const corsOrigins = process.env.CORS_ORIGINS || '*';
 const ipLimit = num('IP_LIMIT', 30);
+const env = (name) => String(process.env[name] || '').trim();
+const accounts = env('CUENTAS').toLowerCase().split(/[\s,;]+/).filter((a) => a.includes('@')); // «-» = cualquiera
+const legal = { name: env('RESPONSABLE'), contact: env('CONTACTO'), address: env('DOMICILIO'), place: env('PAIS_DATOS') };
 const server = createApp({
+  allowed: accounts.length ? new Set(accounts) : null,
+  legal,
+  android: { pkg: env('ANDROID_PAQUETE'), prints: env('ANDROID_HUELLA') },
   mailer,
   appUrl,
   dataDir,
@@ -56,7 +64,7 @@ const server = createApp({
 });
 server.listen(port, host, () => {
   console.log(`PlanMark escuchando en http://localhost:${port}  (datos en ${dataDir})`);
-  for (const w of warnings({ env: process.env, trustProxy, mailer, corsOrigins, ipLimit, dataDir, root: path.resolve(import.meta.dirname, '..') })) console.log(`· Seguridad: ${w}`);
+  for (const w of warnings({ env: process.env, trustProxy, mailer, corsOrigins, ipLimit, dataDir, legal, root: path.resolve(import.meta.dirname, '..') })) console.log(`· Seguridad: ${w}`);
   const days = process.env.SNAPSHOT_DAYS;
   startSnapshots(dataDir, { keep: days === undefined || days === '' ? 7 : Math.max(0, Number(days) || 0), log });
 });

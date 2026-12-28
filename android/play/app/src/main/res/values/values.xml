@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">PlanMark</string>
+    <color name="bar">#012357</color>
+    <style name="PlanMark" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bar</item>
+    </style>
+</resources>

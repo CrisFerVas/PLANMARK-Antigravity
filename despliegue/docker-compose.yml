@@ -1,5 +1,5 @@
 # Servidor de PlanMark listo para internet (nº 267): la app y Caddy delante, que consigue y renueva gratis el certificado HTTPS.
-# Pasos en docs/seguridad/servidor.md:  cp ejemplo.env .env  →  rellenarlo  →  docker compose up -d --build
+# Lo instala todo `bash instalar.sh` (guía: docs/publicar.md). A mano:  cp ejemplo.env .env  →  rellenarlo  →  docker compose up -d --build
 name: planmark
 services:
   app:
@@ -12,6 +12,14 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       PROJECT_QUOTA_GB: ${PROJECT_QUOTA_GB:-50}
+      BACKUP_QUOTA_GB: ${BACKUP_QUOTA_GB:-20}
+      CUENTAS: ${CUENTAS:-}
+      RESPONSABLE: ${RESPONSABLE:-}
+      CONTACTO: ${CONTACTO:-}
+      DOMICILIO: ${DOMICILIO:-}
+      PAIS_DATOS: ${PAIS_DATOS:-}
+      ANDROID_PAQUETE: ${ANDROID_PAQUETE:-}
+      ANDROID_HUELLA: ${ANDROID_HUELLA:-}
     volumes: ["datos:/data"]
     # Sin «ports»: solo se llega a la app a través de Caddy, siempre cifrado
     read_only: true

@@ -2657,3 +2657,16 @@ en el mismo commit que el cambio.
     - ⚙ › Diagnóstico: línea «Nitidez del último plano» (cuánto tardó en estar listo, de dónde salió el mapa y ms del último dibujo).
     - Pruebas: 5 nuevas en `sharpzoom.test.mjs` y el zoom máximo en la de los cuadros. La del nº 265 fallaba con el ordenador cargado (también en la v273) por su límite de 400 ms: margen más amplio, misma exigencia.
       Dos veces, en más de 200 repeticiones, contó un hueco de 1-2 fotogramas en las etiquetas al cambiar de plano en PC; no se pudo repetir ni en 112 cambios seguidos. Si vuelve, mirar ahí.
+
+269. **Servidor listo para publicarse y app de Play Store (v275)**. El usuario quiere probar la app con otras personas, alquilar un servidor y llegar a Play Store. Pasos y costos para él en `docs/publicar.md`.
+    - **`despliegue/instalar.sh`**: una orden en un Ubuntu 24.04 vacío. Instala Docker (paquetes de Ubuntu, se parchean solos), cortafuegos y fail2ban; pregunta dirección, responsable, quién puede registrarse y correo; escribe
+      `.env` (solo legible por root), comprueba que el dominio apunta al servidor **antes** de pedir el certificado, enciende y manda un correo de prueba. Se puede repetir. `actualizar.sh` vuelve solo a la versión anterior si la nueva no arranca.
+    - **Correo**: DigitalOcean cierra los puertos 25, 465 y 587; el instalador usa el 2525 de Brevo (`smtp://…:2525`, con STARTTLS). `npm run admin -- probar-correo <email>`.
+    - **Registro cerrado** (`CUENTAS`): mientras se prueba, solo se registran los correos de la lista y las personas invitadas. «-» o vacío = cualquiera.
+    - **Páginas públicas** (`server/legal.js`): `/privacidad`, `/terminos` y `/eliminar-cuenta` (la exige Google Play), con el responsable y el contacto en variables, no en el repositorio. Enlazadas al crear la cuenta y en
+      Mi cuenta. Son un borrador: debe revisarlas un abogado.
+    - **App de Play Store** (`android/play`, `npm run android:play`): Trusted Web Activity con `androidbrowserhelper` 2.8.0, API 36, avisos con el icono de PlanMark, recibir archivos compartidos y enlaces de invitación.
+      `/.well-known/assetlinks.json` sale de `ANDROID_PAQUETE` y `ANDROID_HUELLA`. La clave de subida, siempre fuera del repositorio (el guion se niega si está dentro).
+    - **Probado**: instalador (con apt, ufw y systemd simulados), Compose completo de verdad con HTTPS de Caddy (certificado local), actualización buena y rota, y dos teléfonos simulados contra ese servidor (registro, invitación y
+      tarea compartida). El `.aab` compila y se revisó su contenido. **Sin probar**: una máquina real, el certificado de Let's Encrypt, un envío real con Brevo y la app en un teléfono.
+    - Pruebas: 2 nuevas en `hardening.test.js`.

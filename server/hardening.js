@@ -18,11 +18,12 @@ export function lockData(dataDir, log = () => {}) {
 }
 
 /** Lo que conviene arreglar antes de abrir el servidor a internet. Se escribe en el registro al arrancar. */
-export function warnings({ env, trustProxy, mailer, corsOrigins, ipLimit, dataDir, root }) {
+export function warnings({ env, trustProxy, mailer, corsOrigins, ipLimit, dataDir, root, legal = {} }) {
   const out = [];
   if (!trustProxy) out.push('TRUST_PROXY sin poner: sin un proxy con HTTPS delante, las contraseñas viajan sin cifrar. Úsalo así solo en tu equipo.');
   if (corsOrigins === '*') out.push('CORS_ORIGINS sin poner: cualquier web puede llamar a la API. Pon la dirección de tu app.');
   if (!mailer) out.push('SMTP_URL sin poner: no se confirma el correo de las cuentas ni se avisa de accesos nuevos.');
+  if (!legal.name || !legal.contact) out.push('RESPONSABLE o CONTACTO sin poner: la política de privacidad no dice quién responde de los datos.');
   if (ipLimit > 100) out.push(`IP_LIMIT=${ipLimit} es para pruebas de carga: en el servidor real, quítalo.`);
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0') out.push('NODE_TLS_REJECT_UNAUTHORIZED=0 acepta certificados falsos: quítalo.');
   if (process.getuid?.() === 0) out.push('El servidor se ejecuta como root: usa una cuenta sin permisos (la imagen de Docker ya lo hace).');

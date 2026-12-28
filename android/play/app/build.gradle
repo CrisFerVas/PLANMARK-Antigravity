@@ -1,0 +1,53 @@
+// App de Play Store (nº 269): abre la web publicada de PlanMark a pantalla completa con Chrome (Trusted Web Activity), así que tiene las
+// mismas funciones y se actualiza sola al actualizar el servidor. La compila `npm run android:play -- <dirección> <paquete>`.
+plugins { id 'com.android.application' }
+
+def host = findProperty('planmark.host') ?: 'app.ejemplo.pe'
+def pkgName = findProperty('planmark.package') ?: 'pe.ejemplo.app'
+def pkgJson = new groovy.json.JsonSlurper().parse(file('../../../package.json'))
+def webVersion = pkgJson.version.split('\\.')[1] as int
+
+android {
+    namespace 'app.planmark.play'
+    compileSdk 36
+    defaultConfig {
+        applicationId pkgName
+        minSdk 24
+        targetSdk 36
+        versionCode webVersion
+        versionName "1.${webVersion}"
+        manifestPlaceholders = [host: host]
+        resValue 'string', 'start_url', "https://${host}/#/"
+        resValue 'string', 'asset_statements', groovy.json.JsonOutput.toJson([[relation: ['delegate_permission/common.handle_all_urls'],
+            target: [namespace: 'web', site: "https://${host}"]]]).replace('"', '\\"')
+        resValue 'string', 'share_target', groovy.json.JsonOutput.toJson([action: "https://${host}/recibir-archivo", method: 'POST',
+            enctype: 'multipart/form-data', params: [title: 'title', text: 'text', files: [[name: 'file',
+            accept: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream', 'application/pdf']]]]]).replace('"', '\\"')
+    }
+    signingConfigs {
+        upload {
+            // La clave de subida nunca va en el repositorio: llega por variables de entorno (ver scripts/android-play.mjs)
+            storeFile file(System.getenv('PLAY_KEYSTORE') ?: 'falta.keystore')
+            storePassword System.getenv('PLAY_KEYSTORE_PASSWORD')
+            keyAlias 'planmark'
+            keyPassword System.getenv('PLAY_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.upload
+        }
+    }
+    buildFeatures { resValues = true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

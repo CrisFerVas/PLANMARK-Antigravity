@@ -111,6 +111,9 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
             <button class="btn btn-primary btn-block" type="submit">${submit}</button>
           </form>
           <p class="center small auth-switch">${switcher}</p>
+          <p class="center muted small auth-legal">${mode === 'register' ? 'Al crear la cuenta aceptas los' : ''}
+            <a class="link" href="terminos" target="_blank" rel="noopener">${mode === 'register' ? 'términos' : 'Términos'}</a> ${mode === 'register' ? 'y la' : '·'}
+            <a class="link" href="privacidad" target="_blank" rel="noopener">${mode === 'register' ? 'política de privacidad' : 'Privacidad'}</a></p>
         </div>
       </div>`;
 

@@ -3,12 +3,14 @@
 //   npm run admin -- users                            Lista de cuentas
 //   npm run admin -- actividad [email] [cuántos]      Registro de seguridad: accesos, contraseñas, permisos (nº 267)
 //   npm run admin -- quitar-dos-pasos <email>         Si perdió el teléfono y los códigos de recuperación
+//   npm run admin -- probar-correo <email>            Envía un correo de prueba con SMTP_URL y MAIL_FROM (nº 269)
 //   npm run admin -- prueba-carga crear <usuarios>    Cuentas y obras inventadas para las pruebas k6 (nº 217); solo en un
 //   npm run admin -- prueba-carga borrar              servidor de pruebas: se niega si hay cuentas reales
 // Usa la misma carpeta de datos que el servidor (DATA_DIR, por defecto ./data). Puede ejecutarse con el servidor en marcha.
 import path from 'node:path';
 import fs from 'node:fs';
 import { openStore } from './store.js';
+import { createMailer } from './mail.js';
 import crypto from 'node:crypto';
 import { makeCode, hashCode, hashPassword } from './app.js';
 
@@ -55,6 +57,16 @@ if (cmd === 'reset-password') {
   q.deleteSessionsOf.run(user.id);
   q.insertAudit.run(Date.now(), user.id, 'dos pasos quitada por el administrador del servidor', null, null, null);
   console.log('Quitada, y cerradas sus sesiones. Comprueba antes, por otro medio (una llamada), que de verdad te lo pide esa persona.');
+} else if (cmd === 'probar-correo') {
+  const { SMTP_URL, MAIL_FROM, APP_URL = '' } = process.env;
+  if (!SMTP_URL) fail('Falta SMTP_URL: el servidor no tiene servicio de correo.');
+  try {
+    await createMailer({ url: SMTP_URL, from: MAIL_FROM }).send({ to: String(args[0] || '').trim(), subject: 'Prueba de correo de PlanMark',
+      text: `Si lees esto, el correo del servidor funciona.\n${APP_URL}\n`, html: `<p>Si lees esto, el correo del servidor funciona.</p>` });
+    console.log(`Enviado a ${args[0]}. Mira también en spam: si llegó allí, falta autorizar el dominio en el servicio de correo.`);
+  } catch (err) {
+    fail(`No se pudo enviar: ${err.message}`);
+  }
 } else if (cmd === 'prueba-carga') {
   await loadTestData(args[0], Number(args[1]));
 } else {

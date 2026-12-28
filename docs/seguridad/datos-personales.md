@@ -29,7 +29,7 @@ Lo borrado puede seguir hasta **7 días** en la copia diaria del servidor (y lo 
 ## Antes de abrir el servidor al público
 
 - [ ] Nombre o razón social, RUC, domicilio y correo de contacto del responsable.
-- [ ] **Política de privacidad y términos** publicados y enlazados al crear la cuenta, revisados por un abogado. Este documento es la base.
+- [ ] **Política de privacidad y términos** publicados y enlazados al crear la cuenta, revisados por un abogado. Hay un borrador en `server/legal.js`; al cambiarlo, cambiar también este documento.
 - [ ] **Inscribir el banco de datos** en el registro de la ANPD: es [gratis y en línea](https://www.gob.pe/8060-inscribir-banco-de-datos-en-el-registro-nacional-de-proteccion-de-datos-personales).
       Si el servidor o el correo están fuera del Perú, declarar también el flujo transfronterizo.
 - [ ] Ver con el abogado si hace falta un Oficial de Datos Personales.

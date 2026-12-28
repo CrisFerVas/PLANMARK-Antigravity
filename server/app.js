@@ -12,6 +12,7 @@ import { openStore, SYNCED_STORES, ROLES } from './store.js';
 import { inviteMail, codeMail, alertMail } from './mail.js';
 import { openVault, newSecret, toBase32, totpUri, checkTotp } from './twofactor.js';
 import { weakPassword } from './passwords.js';
+import { legalPages, assetLinks } from './legal.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_ENTRIES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'vendor', 'tutoriales']);
@@ -209,13 +210,17 @@ export function applyDelta(snap, delta) {
  *   Con el disco lleno SQLite no puede guardar nada y se para todo; así, lo único que se detiene son las subidas de archivos.
  */
 export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = false, corsOrigins = '*', backupQuota = 20 * 1024 ** 3, apiLimit = 1200,
-  userLimit = 600, hashSlots = 2, hashQueue = 2000, mailer = null, appUrl = '', projectQuota = 0, minFree = 0 }) {
+  userLimit = 600, hashSlots = 2, hashQueue = 2000, mailer = null, appUrl = '', projectQuota = 0, minFree = 0,
+  allowed = null, legal = {}, android = {} }) {
   const gate = { slots: Math.max(1, hashSlots), queueMax: Math.max(0, hashQueue), busy: 0, queue: [] };
   fs.mkdirSync(path.join(dataDir, 'files'), { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
   removePartials(dataDir); // subidas que quedaron a medias si el servidor se apagó
   const store = openStore(path.join(dataDir, 'obraplan.db'));
   const { q } = store;
+  // Páginas públicas y enlace con la app de Android (nº 269)
+  const pages = legalPages(legal);
+  const links = assetLinks(android.pkg, android.prints);
   const vault = openVault(dataDir);
   const attempts = new Map(); // límite de intentos de acceso por IP
   const failures = new Map(); // intentos fallidos por cuenta (email) → [instantes]
@@ -962,6 +967,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (taken()) throw new HttpError(409, used);
       const inv = body.invite ? validInvite(String(body.invite)) : null;
       if (inv) checkInvitee(inv, email);
+      // Servidor en pruebas (nº 269, CUENTAS): solo entran los correos de la lista y las personas invitadas a un proyecto
+      if (allowed && !inv && !allowed.has(email) && !q.invitationsForEmail.all(email, Date.now()).length) {
+        throw new HttpError(403, 'Por ahora las cuentas nuevas son solo por invitación. Pide a quien lleva la obra que te invite con este correo.');
+      }
       const user = { id: crypto.randomUUID(), email, name, created_at: Date.now() };
       const pass = await hashPassword(password, gate);
       if (taken()) throw new HttpError(409, used);
@@ -1378,6 +1387,17 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
 
   // ---------- Archivos estáticos de la app ----------
   function serveStatic(req, res, url) {
+    if (url.pathname === '/.well-known/assetlinks.json') {
+      if (!links) throw new HttpError(404, 'No encontrado');
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(links);
+    }
+    const legalPage = pages[url.pathname.replace(/\/$/, '')];
+    if (legalPage) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" });
+      return res.end(legalPage);
+    }
     let rel;
     try {
       rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
