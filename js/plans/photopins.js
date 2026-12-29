@@ -7,7 +7,8 @@ import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, 
 import { isVideo } from '../media/video.js';
 import { icon } from '../core/icons.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, copyPhotoMarkups, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+import { mountAnnotatedPhoto, copyPhotoMarkups, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+import { openPhotoAnnotator } from '../media/photoeditor.js';
 
 const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 // Nombre de descarga solo en ASCII (Chrome descarta los nombres con tildes en algunos casos)

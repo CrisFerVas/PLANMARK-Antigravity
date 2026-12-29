@@ -4,7 +4,8 @@ import { canEdit, isAdmin } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../project/forms.js';
 import { captureSignature } from '../media/signature.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { mountAnnotatedPhoto, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { openTaskDrawer } from './taskDetail.js';
 import { icon } from '../core/icons.js';
 

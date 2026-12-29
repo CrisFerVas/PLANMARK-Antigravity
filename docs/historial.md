@@ -2707,3 +2707,13 @@ en el mismo commit que el cambio.
     - En oscuro, el rojo de lo vencido (`--danger-text`) se aclaró: sobre el vidrio quedaba en 3,5:1.
     - Tutoriales grabados de nuevo. Pruebas: la del aspecto comprueba el contraste sobre el vidrio en el peor caso, que no haya desenfoque sobre el plano ni en los niveles 1 y 2, y la del nº 185 que las ventanas se distingan. **Sin medir** en
       un teléfono real: el desenfoque lo hace la gráfica y aquí no la hay.
+
+274. **Editor de fotos con barra a la derecha y medida escrita a mano (v280)**. Pidió, con una captura de Fieldwire, que las opciones de una foto fueran parecidas y una medida con flecha de doble punta en la que él escribe el valor.
+    - **`js/media/photoeditor.js`** (antes dentro de `photoannotate.js`, que queda para ver, ampliar y sacar las fotos). Arriba: volver, fecha de la foto y compartir. A la derecha, sobre la foto y plegable: lápiz/rotulador, flecha/línea/formas, medida,
+      texto, color y grosor, mover, papelera, deshacer y rehacer. Sustituye al panel de tres filas que quitaba sitio a la foto. En horizontal, la barra va abajo.
+    - **Medida** (markup `type: 'dim'`, `text` con el valor y su unidad): se arrastra de un punto a otro y se abre «¿Cuánto mide?» (m, cm, mm o pulgadas; recuerda la última unidad). El texto sigue a la flecha y se pone al otro lado si no cabe. No se calcula
+      nada. Vacío o cancelado, queda la flecha sola. Se cambia tocándola con la herramienta puesta o con «Cambiar medida» al elegirla. Sale también en la descarga y en el informe fotográfico, porque la dibuja la misma capa.
+    - **Mover** arrastra una anotación sin pulsación larga (o la foto, si está ampliada). **Papelera**: borra lo elegido o, sin nada elegido, lo que se toque; nunca se abre con ella puesta. Color y grosor se aplican a lo elegido.
+    - **Compartir** envía la foto con lo dibujado (Web Share con JPEG); si el navegador no comparte, la descarga.
+    - Las fotos guardan su herramienta aparte (`obraplan.photoMarkup`): si no, la «Medida» de las fotos quedaría puesta en los planos, que no la tienen.
+    - Pruebas: `photoeditor.test.mjs` (3).

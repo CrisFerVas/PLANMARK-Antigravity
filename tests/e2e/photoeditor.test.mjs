@@ -1,0 +1,177 @@
+// Editor de fotos (nº 274): barra a la derecha, medida que escribe el usuario, mover, papelera y compartir.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until } from './helpers.mjs';
+
+let server, browser;
+before(async () => {
+  server = await serveApp();
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+const marks = (page) => page.evaluate(async () => {
+  const { db } = await import('/js/core/db.js');
+  return (await db.byProject('markups', window.__pid)).filter((m) => m.sheetId === `photo:${window.__file}`).map(({ type, text, color, points, width }) => ({ type, text, color, points, width }));
+});
+async function openEditor(page) {
+  await page.evaluate(async (pid) => {
+    const { saveFile } = await import('/js/core/db.js');
+    const { openPhotoAnnotator } = await import('/js/media/photoeditor.js');
+    const c = new OffscreenCanvas(1600, 1200), g = c.getContext('2d');
+    g.fillStyle = '#c8c4bd';
+    g.fillRect(0, 0, 1600, 1200);
+    window.__file = await saveFile(pid, await c.convertToBlob({ type: 'image/jpeg' }), 'foto.jpg');
+    window.__closed = false;
+    openPhotoAnnotator({ project: { id: pid } }, window.__file).then(() => { window.__closed = true; });
+  }, await page.evaluate(() => window.__pid));
+  await page.waitForSelector('.photo-editor .photo-stage-img');
+  await page.waitForTimeout(150);
+}
+/** Punto de la pantalla que corresponde a (x, y) de la foto (0-1). */
+async function at(page, x, y) {
+  const r = await page.locator('.photo-editor .photo-stage').boundingBox();
+  return [r.x + r.width * x, r.y + r.height * y];
+}
+async function drag(page, from, to) {
+  await page.mouse.move(...await at(page, ...from));
+  await page.mouse.down();
+  await page.mouse.move(...await at(page, ...to), { steps: 8 });
+  await page.mouse.up();
+}
+
+for (const desktop of [false, true]) {
+  const where = desktop ? 'PC' : 'teléfono';
+  test(`fotos: medida con doble flecha que escribe el usuario, cambiarla, moverla y borrarla (nº 274, ${where})`, async () => {
+    const phone = await newPhone(browser, { desktop });
+    const { page, errors } = phone;
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate((id) => { window.__pid = id; }, pid);
+    await openEditor(page);
+
+    // La barra va a la derecha, entera dentro de la pantalla, y se pliega
+    const vp = page.viewportSize();
+    const rail = await page.locator('#pe-tools').boundingBox();
+    const head = await page.locator('.pe-head').boundingBox();
+    assert.ok(rail.x > vp.width * 0.75 && rail.x + rail.width <= vp.width && rail.y >= head.y + head.height && rail.y + rail.height <= vp.height, JSON.stringify(rail));
+    await page.click('#pe-toggle');
+    await page.waitForSelector('[data-tool=dim]', { state: 'hidden' });
+    await page.click('#pe-toggle');
+
+    // Medida: se marca de un punto a otro y después se escribe cuánto mide
+    await page.click('.pe-rail [data-tool=dim]');
+    await drag(page, [0.3, 0.2], [0.31, 0.8]);
+    await page.waitForSelector('#dim-value');
+    await page.fill('#dim-value', '4.8');
+    await page.press('#dim-value', 'Enter');
+    await page.waitForSelector('#dim-value', { state: 'detached' });
+    await until(page, async () => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((m) => m.type === 'dim' && m.text === '4.8 m'));
+    const drawn = await page.evaluate(() => {
+      const g = document.querySelector('.photo-editor .markups-saved [data-markup]');
+      return { text: g.querySelector('text').textContent, turn: Number(g.querySelector('text').getAttribute('transform').match(/rotate\((-?[\d.]+)/)[1]), heads: g.querySelectorAll('path[fill]').length };
+    });
+    assert.equal(drawn.text, '4.8 m');
+    assert.equal(drawn.heads, 2, 'punta en los dos extremos');
+    assert.ok(drawn.turn < -80 && drawn.turn > -100, `el texto sigue a la flecha (${drawn.turn})`);
+
+    // Tocarla con «Medida» puesta la cambia, sin dibujar otra; la unidad se conserva
+    await page.mouse.click(...await at(page, 0.305, 0.65));
+    await page.waitForSelector('#dim-value');
+    assert.equal(await page.inputValue('#dim-value'), '4.8');
+    await page.fill('#dim-value', '480');
+    await page.click('.dim-units label:has([value=cm])');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('#dim-value', { state: 'detached' });
+    assert.deepEqual((await marks(page)).map((m) => m.text), ['480 cm']);
+
+    // Mover: se arrastra sin mantener pulsado; el color elegido se le aplica
+    await page.click('.pe-rail [data-tool=hand]');
+    await drag(page, [0.305, 0.65], [0.505, 0.65]);
+    await page.waitForSelector('#pe-edit:not(.hidden)');
+    let [m] = await marks(page);
+    assert.ok(Math.abs(m.points[0][0] - 0.5) < 0.02 && Math.abs(m.points[1][1] - 0.8) < 0.02, JSON.stringify(m.points));
+    await page.click('[data-group-btn=style]');
+    await page.click('.pe-rail [data-color="#16a34a"]');
+    await until(page, async () => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((x) => x.type === 'dim' && x.color === '#16a34a'));
+
+    // Papelera con algo elegido lo borra; deshacer lo devuelve; sin nada elegido, borra lo que se toque
+    await page.click('#pe-del');
+    await page.waitForFunction(() => !document.querySelector('.photo-editor .markups-saved [data-markup]'));
+    await page.click('#pe-undo');
+    await page.waitForSelector('.photo-editor .markups-saved [data-markup]', { state: 'attached' });
+    await page.waitForTimeout(400);
+    await page.click('#pe-del');
+    await page.mouse.click(...await at(page, 0.505, 0.65));
+    await page.waitForFunction(() => !document.querySelector('.photo-editor .markups-saved [data-markup]'));
+    assert.equal((await marks(page)).length, 0);
+
+    // Sin escribir nada queda solo la flecha, y se deshace de una vez
+    await page.click('.pe-rail [data-tool=dim]');
+    await drag(page, [0.2, 0.5], [0.6, 0.5]);
+    await page.waitForSelector('#dim-value');
+    await page.locator('.modal:has(#dim-value) .modal-foot [data-close]').click();
+    await page.waitForSelector('#dim-value', { state: 'detached' });
+    assert.deepEqual((await marks(page)).map((x) => [x.type, x.text || '']), [['dim', '']]);
+    await page.waitForTimeout(400);
+    await page.click('#pe-undo');
+    await page.waitForFunction(() => !document.querySelector('.photo-editor .markups-saved [data-markup]'));
+
+    // Grupos: la flecha despliega las formas; la elegida queda en el botón
+    await page.click('[data-group-btn=shapes]');
+    await page.click('.pe-rail .flyout [data-tool=rect]');
+    await drag(page, [0.2, 0.3], [0.5, 0.6]);
+    await until(page, async () => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((x) => x.type === 'rect' && x.sheetId === `photo:${window.__file}`));
+
+    // Compartir: la foto con lo dibujado, como imagen
+    await page.evaluate(() => {
+      navigator.canShare = () => true;
+      navigator.share = async (d) => { window.__shared = { type: d.files[0].type, name: d.files[0].name, size: d.files[0].size }; };
+    });
+    await page.click('#pe-share');
+    await page.waitForFunction(() => window.__shared);
+    const shared = await page.evaluate(() => window.__shared);
+    assert.equal(shared.type, 'image/jpeg');
+    assert.match(shared.name, /^[\w-]+\.jpg$/);
+    assert.ok(shared.size > 5000);
+
+    // La herramienta de las fotos no cambia la de los planos
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.markup') || '{}').tool ?? null), null);
+    await page.click('#pe-done');
+    await page.waitForFunction(() => window.__closed);
+    await page.waitForSelector('.photo-editor', { state: 'detached' });
+    await expectNoErrors(page, errors);
+  });
+}
+
+test('fotos: la barra de herramientas cabe en teléfonos pequeños y en horizontal, y no se queda con la papelera puesta (nº 274)', async () => {
+  const phone = await newPhone(browser);
+  const { page, errors } = phone;
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate((id) => { window.__pid = id; }, pid);
+  await openEditor(page);
+  for (const [width, height] of [[360, 640], [740, 360], [412, 839]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(200);
+    for (const group of ['shapes', 'style']) {
+      await page.click(`[data-group-btn=${group}]`);
+      await page.waitForTimeout(200);
+      for (const s of ['#pe-tools', `[data-group=${group}] .flyout`, '#pe-done', '#pe-share']) {
+        const b = await page.locator(`.photo-editor ${s}`).boundingBox();
+        assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${s} en ${width}×${height}: ${JSON.stringify(b)}`);
+      }
+      await page.click(`[data-group-btn=${group}]`);
+    }
+  }
+  await page.click('#pe-del');
+  assert.equal(await page.locator('#pe-area').getAttribute('data-tool'), 'eraser');
+  await page.click('#pe-done');
+  await page.waitForSelector('.photo-editor', { state: 'detached' });
+  await openEditor(page);
+  assert.equal(await page.locator('#pe-area').getAttribute('data-tool'), 'pen');
+  await expectNoErrors(page, errors);
+});

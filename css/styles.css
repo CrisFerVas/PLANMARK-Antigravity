@@ -626,21 +626,7 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .pv-photo { position: absolute; inset: 0; }
 .pv-missing { color: #cbd5e1; text-align: center; padding: 40px 16px; }
 .photo-editor { position: fixed; inset: 0; z-index: 60; background: #141414; display: flex; flex-direction: column; }
-.pe-head {
-  display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-  background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border);
-}
-.pe-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe-zoom { display: flex; gap: 4px; flex-shrink: 0; }
-.pe-zoom .btn { min-width: 36px; justify-content: center; font-weight: 600; }
-.pe-zval { min-width: 56px !important; font-variant-numeric: tabular-nums; }
 .pe-area { position: relative; flex: 1; min-height: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
-.pe-bar { position: static; transform: none; margin: 8px auto calc(8px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 16px); }
-@media (max-width: 900px) {
-  .pe-hint { display: none; }
-  .pe-head strong { flex: 1; }
-}
-
 /* ---------- Partes e inspecciones ---------- */
 .form-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 .form-card { display: flex; flex-direction: column; gap: 6px; transition: border-color .15s; }
@@ -3017,3 +3003,38 @@ body { overflow-wrap: break-word; }
 .two-step-qr { width: 200px; margin: 12px auto; padding: 12px; background: #fff; border-radius: var(--radius); }
 .two-step-qr svg { display: block; width: 100%; height: auto; }
 .two-step-key code { overflow-wrap: anywhere; }
+
+/* Editor de fotos (nº 274): negro en los dos temas, como el visor de fotos, con las herramientas en una barra a la derecha */
+.photo-editor { --surface: #1c232d; --surface-2: #2e3846; --border: #3a4656; --text: #f4f7fb; --muted: #b8c4d3; --accent: #1f62c4; --on-accent: #fff; background: #000; color: var(--text); }
+.pe-head { display: flex; align-items: center; gap: 4px; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px; background: #000; }
+.pe-head .icon-btn { width: 44px; height: 44px; flex: none; color: var(--text); background: transparent; border: 0; }
+.pe-head .icon-btn:hover { background: var(--surface-2); }
+.pe-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 600; }
+.pe-zoom { display: flex; gap: 4px; flex: none; }
+.pe-zoom .btn { min-width: 36px; justify-content: center; }
+.pe-zoom .pe-zval { min-width: 56px; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse), (max-width: 900px) { /* con el dedo se pellizca: solo queda volver a ver la foto entera */
+  .pe-zoom .btn:not(.pe-zval), .photo-editor:not(.zoomed) .pe-zoom { display: none; }
+}
+.pe-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pe-area[data-tool="hand"] { cursor: grab; }
+.pe-area[data-tool="text"] { cursor: text; }
+.pe-area[data-tool="eraser"] { cursor: cell; }
+.pe-rail .pe-trash:not(.active) { color: #ff8f7d; }
+.pe-tip, .pe-edit { position: absolute; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 3; max-width: calc(100% - 88px); margin: 0; }
+.pe-tip { padding: 10px 14px; border-radius: var(--radius); background: var(--surface); font-size: var(--fs-small); pointer-events: none; }
+.pe-tip:empty, .photo-editor.touched .pe-tip { display: none; }
+@media not all and (orientation: landscape) and (max-height: 540px) {
+  .pe-rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; max-height: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .pe-rail { max-width: calc(100% - 16px); }
+  .pe-tip, .pe-edit { bottom: auto; top: 8px; }
+}
+/* Unidad de la medida */
+.dim-units { display: flex; gap: 8px; margin-top: 12px; }
+.dim-units label { flex: 1; cursor: pointer; }
+.dim-units input { position: absolute; opacity: 0; }
+.dim-units span { display: grid; place-items: center; min-height: 44px; border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); font-weight: 600; }
+.dim-units input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.dim-units input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }

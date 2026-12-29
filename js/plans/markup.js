@@ -29,6 +29,7 @@ export const MARKUP_TOOLS = [
   { id: 'path', n: 'Medir recorrido (toca varios puntos)', i: ic('<path d="M4 19l5-8 5 4 6-10"/><circle cx="4" cy="19" r="1.5"/><circle cx="9" cy="11" r="1.5"/><circle cx="14" cy="15" r="1.5"/><circle cx="20" cy="5" r="1.5"/>') },
   { id: 'area', n: 'Medir área (toca los vértices)', i: ic('<path d="M5 18l2-12 11 3 1 9z"/><path d="M9 14h6" stroke-dasharray="2 2"/>') },
   { id: 'calibrate', n: 'Calibrar escala con una cota conocida', i: ic('<path d="M3 12h18M3 9v6M21 9v6"/><path d="M9 6l2 2 4-4"/>') },
+  { id: 'dim', n: 'Medida: marca de un punto a otro y escribe cuánto mide', i: ic('<path d="M7 17L17 7M7 12.5V17h4.5M12.5 7H17v4.5"/><path d="M2.5 15.5l6 6M15.5 2.5l6 6"/>') },
   { id: 'text', n: 'Texto', i: ic('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>') },
   { id: 'clip', n: 'Recortar resaltado (experimental)', i: ic('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>') },
   { id: 'zone', n: 'Resaltar zona (traza el contorno en tramos y ciérralo sobre el primer punto)', i: ic('<path d="M4 17l3-11 10 2 3 9z" fill="currentColor" fill-opacity=".3"/><circle cx="4" cy="17" r="2" fill="currentColor"/>') },
@@ -69,7 +70,7 @@ function smoothPath(pts) {
   return d + ` L${last[0]} ${last[1]}`;
 }
 
-export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration = () => null, onCalibrate = () => {}, onRecord = () => {}, onColorShown = () => {} }) {
+export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration = () => null, onCalibrate = () => {}, onRecord = () => {}, onColorShown = () => {}, store = 'obraplan.markup' }) {
   const W = sheet.width, H = sheet.height;
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'markups');
@@ -96,13 +97,13 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   };
   const settings = { tool: 'pen', color: MARKUP_COLORS[0].c, width: MARKUP_WIDTHS[1].w };
   try {
-    Object.assign(settings, JSON.parse(localStorage.getItem('obraplan.markup') || '{}'));
+    Object.assign(settings, JSON.parse(localStorage.getItem(store) || '{}'));
   } catch {
     /* sin almacenamiento */
   }
   const saveSettings = () => {
     try {
-      localStorage.setItem('obraplan.markup', JSON.stringify(settings));
+      localStorage.setItem(store, JSON.stringify(settings));
     } catch {
       /* sin almacenamiento */
     }
@@ -141,6 +142,36 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     const w = text.length * fs * 0.58 + fs * 0.8, h = fs * 1.45;
     return `<g class="measure-label"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 4}" fill="#fff" fill-opacity="0.92" stroke="${color}" stroke-width="${fs * 0.08}"/>
       <text x="${x}" y="${y + fs * 0.35}" font-size="${fs}" text-anchor="middle" fill="${color === '#ffffff' ? '#111827' : color}" font-family="system-ui, sans-serif" font-weight="700">${esc(text)}</text></g>`;
+  }
+
+  // ---------- Medida escrita por el usuario, para fotos (nº 274) ----------
+  /** Dónde va el texto de una medida: junto a la mitad de la flecha, girado con ella y siempre legible. */
+  function dimLabel(m, [ax, ay], [bx, by], sw) {
+    const fs = (m.fontSize || 0.02) * W;
+    let deg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+    if (deg > 80) deg -= 180; // las verticales se leen de abajo arriba, como en un plano
+    else if (deg <= -100) deg += 180;
+    const rad = (deg * Math.PI) / 180, off = sw / 2 + fs * 0.75;
+    const at = (side) => [(ax + bx) / 2 + Math.sin(rad) * off * side, (ay + by) / 2 - Math.cos(rad) * off * side];
+    const fits = ([x, y]) => x > fs * 0.6 && x < W - fs * 0.6 && y > fs * 0.6 && y < H - fs * 0.6;
+    const [x, y] = !fits(at(1)) && fits(at(-1)) ? at(-1) : at(1); // pegada al borde de la foto: al otro lado
+    return { x, y, deg, fs };
+  }
+  /** Flecha de doble punta con topes en los extremos y su medida. */
+  function dimSVG(m, a, b, sw, color) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+    const L = Math.min(Math.max(sw * 4.5, 6), len * 0.45), half = L * 0.45, cap = Math.max(half * 1.3, sw * 1.5);
+    const head = ([x, y], k) => `<path d="M${x} ${y} L${x + k * ux * L - uy * half} ${y + k * uy * L + ux * half} L${x + k * ux * L + uy * half} ${y + k * uy * L - ux * half} Z" fill="${color}"/>`;
+    const stop = ([x, y]) => `<path d="M${x - uy * cap} ${y + ux * cap} L${x + uy * cap} ${y - ux * cap}" stroke="${color}" stroke-width="${sw * 0.7}" stroke-linecap="round"/>`;
+    const k = L * 0.8;
+    let out = `<path d="M${a[0] + ux * k} ${a[1] + uy * k} L${b[0] - ux * k} ${b[1] - uy * k}" stroke="${color}" stroke-width="${sw}"/>${head(a, 1)}${head(b, -1)}${stop(a)}${stop(b)}`;
+    if (m.text) {
+      const t = dimLabel(m, a, b, sw);
+      out += `<text x="${t.x}" y="${t.y}" dy="0.35em" transform="rotate(${t.deg} ${t.x} ${t.y})" font-size="${t.fs}" text-anchor="middle" fill="${color}" font-family="system-ui, sans-serif" font-weight="700"
+        stroke="${['#ffffff', '#facc15'].includes(m.color) ? '#111827' : '#ffffff'}" stroke-width="${t.fs * 0.18}" paint-order="stroke" stroke-linejoin="round">${esc(m.text)}</text>`;
+    }
+    return out;
   }
 
   function shapeSVG(m) {
@@ -218,6 +249,9 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
         if (m.type === 'measure') inner += label((a[0] + b[0]) / 2 - nx * 2.2, (a[1] + b[1]) / 2 - ny * 2.2, formatLength(lengthOf([m.points[0], m.points.at(-1)])), m.color, fs);
         break;
       }
+      case 'dim':
+        inner = dimSVG(m, a, b, sw, color);
+        break;
       case 'path':
       case 'area': {
         const fs = (m.fontSize || 0.006) * W;
@@ -363,9 +397,9 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       draftG.innerHTML = shapeSVG(draft);
       return true;
     }
-    if (!['pen', 'marker', 'line', 'arrow', 'rect', 'ellipse', 'cloud', 'measure', 'calibrate'].includes(t)) return false;
+    if (!['pen', 'marker', 'line', 'arrow', 'rect', 'ellipse', 'cloud', 'measure', 'calibrate', 'dim'].includes(t)) return false;
     draft = { type: t, color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]] };
-    if (t === 'measure') draft.fontSize = labelSize();
+    if (t === 'measure' || t === 'dim') draft.fontSize = labelSize();
     if (t === 'calibrate') draft.color = '#0f766e';
     if (t === 'pen' || t === 'marker') draft.points = [[p.x, p.y]];
     render();
@@ -402,11 +436,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     if (!d) return;
     if (!['pen', 'marker'].includes(d.type)) {
       const [[x0, y0], [x1, y1]] = d.points;
-      if (Math.hypot((x1 - x0) * W, (y1 - y0) * H) * getScale() < 4) return; // gesto demasiado corto
+      if (Math.hypot((x1 - x0) * W, (y1 - y0) * H) * getScale() < (d.type === 'dim' ? 12 : 4)) return; // gesto demasiado corto
     }
     if (d.type === 'calibrate') return onCalibrate(d.points);
     const doc = await persist(d);
     record({ op: 'add', doc });
+    if (d.type === 'dim') askDim(doc, true);
   }
   function cancel() {
     // Línea múltiple a medias (p. ej. al poner el segundo dedo para hacer zoom): solo se quita el tramo en curso
@@ -501,6 +536,47 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     });
   }
 
+  /** Cambia el texto de una anotación ya guardada; `fresh`: aún forma parte de crearla (se deshace junto con ella). */
+  async function setTextOf(m, text, fresh = false) {
+    if ((m.text || '') === text) return;
+    const before = structuredClone(m);
+    m.text = text;
+    if (!fresh) {
+      stampEdit(m);
+      record({ op: 'edit', before });
+    }
+    render();
+    await db.put('markups', m);
+    if (sel) onSelect(sel);
+  }
+  const DIM_UNITS = [['m', ' m'], ['cm', ' cm'], ['mm', ' mm'], ['pulg', '"']];
+  /** Pide cuánto mide lo señalado (nº 274): lo escribe el usuario, no se calcula. Vacío = solo la flecha. */
+  function askDim(m, fresh = false) {
+    const was = DIM_UNITS.find(([, u]) => m.text?.endsWith(u) && (u !== ' m' || !/ [cm]m$/.test(m.text)));
+    const value = was ? m.text.slice(0, -was[1].length) : m.text || '';
+    const unit = was?.[0] || settings.unit || 'm';
+    modal({
+      title: '¿Cuánto mide?',
+      body: `<label class="field"><span>Medida</span><input class="input" id="dim-value" name="value" inputmode="decimal" autocomplete="off" maxlength="20" value="${esc(value)}" placeholder="Ej. 4.80" /></label>
+        <div class="dim-units" role="radiogroup" aria-label="Unidad">${DIM_UNITS.map(([id]) => `<label><input type="radio" name="unit" value="${id}" ${id === unit ? 'checked' : ''} /><span>${id}</span></label>`).join('')}</div>`,
+      onSubmit: async (v) => {
+        const n = v.value.trim();
+        settings.unit = v.unit;
+        saveSettings();
+        await setTextOf(m, n ? n + DIM_UNITS.find(([id]) => id === v.unit)[1] : '', fresh);
+      },
+    });
+  }
+  /** Vuelve a escribir un texto o una medida. */
+  function editText(m) {
+    if (m.type === 'dim') return askDim(m);
+    modal({
+      title: 'Cambiar texto',
+      body: `<label class="field"><span>Texto</span><textarea id="markup-text" name="text" rows="3" required>${esc(m.text)}</textarea></label>`,
+      onSubmit: (v) => setTextOf(m, v.text.trim()),
+    });
+  }
+
   // ---------- Borrado ----------
   const distSeg = (px0, py0, ax, ay, bx, by) => {
     const dx = bx - ax, dy = by - ay;
@@ -532,6 +608,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     if (m.type === 'text') {
       const [x0, y0, x1, y1] = bbox(m);
       return x >= x0 - tol && x <= x1 + tol && y >= y0 - tol && y <= y1 + tol;
+    }
+    if (m.type === 'dim' && m.text) {
+      const t = dimLabel(m, px(m.points[0]), px(m.points.at(-1)), m.width * W);
+      const rad = (-t.deg * Math.PI) / 180, dx = x - t.x, dy = y - t.y;
+      const along = dx * Math.cos(rad) - dy * Math.sin(rad), across = dx * Math.sin(rad) + dy * Math.cos(rad);
+      if (Math.abs(along) <= m.text.length * t.fs * 0.3 + tol && Math.abs(across) <= t.fs * 0.6 + tol) return true;
     }
     if (!visibleAt(m, x, y, tol)) return false; // zona recortada
     const o = outline(m);
@@ -647,7 +729,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     }
     return b;
   }
-  const isSegment = (m) => m.type === 'line' || m.type === 'arrow' || m.type === 'measure';
+  const isSegment = (m) => m.type === 'line' || ['arrow', 'measure', 'dim'].includes(m.type);
   function handles(m) {
     if (isSegment(m)) return [['p0', px(m.points[0])], ['p1', px(m.points[m.points.length - 1])]];
     const [x0, y0, x1, y1] = bbox(m);
@@ -802,6 +884,23 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     await db.put('markups', sel);
   }
 
+  /** Cambia el grosor (y el tamaño del texto) de la anotación seleccionada, igual que si se dibujara ahora. */
+  async function rewidthSelected(w) {
+    if (!sel) return;
+    const before = structuredClone(sel);
+    const k = 1 / getScale() / W;
+    if (sel.type === 'text') sel.fontSize = round((w * 4 + 6) * k);
+    else {
+      sel.width = (sel.type === 'marker' ? w * 4 : w) * k;
+      if (sel.fontSize) sel.fontSize = round((w * 2.5 + 11) * k);
+    }
+    stampEdit(sel);
+    render();
+    record({ op: 'edit', before });
+    onSelect(sel);
+    await db.put('markups', sel);
+  }
+
   async function deleteSelected() {
     if (!sel) return;
     const doc = sel;
@@ -949,7 +1048,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     clipEnd: () => (winEdit = null),
     clipApply,
     refreshClipWin: renderClipWin,
-    hitTest, select, deselect, pickSelection, beginEdit, editTo, endEdit, recolorSelected, deleteSelected, duplicateSelected,
+    hitTest, select, deselect, pickSelection, beginEdit, editTo, endEdit, recolorSelected, rewidthSelected, editText, deleteSelected, duplicateSelected,
     selected: () => sel,
     isEditing: () => !!edit,
     refreshSelection: renderSelection,

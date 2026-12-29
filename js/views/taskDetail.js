@@ -1,7 +1,8 @@
 import { db, STATUSES, statusOf, createTask, saveTask, fileUrl, deleteFile, isOverdue, uid, applyStatus, rejectTask, saveFile } from '../core/db.js';
 import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../core/ui.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { mountAnnotatedPhoto, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../core/sync.js';
 import { trashTask, restoreTask } from '../project/trashitems.js';
 import { icon } from '../core/icons.js';
