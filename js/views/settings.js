@@ -2,8 +2,6 @@ import { db, exportProject, todayISO } from '../core/db.js';
 import { esc, toast, download } from '../core/ui.js';
 import { session, isAdmin, isOwner } from '../core/sync.js';
 import { mountScaleCard } from './scaledialogs.js';
-import { coverHTML, paintCover, pickCover, setCover } from '../project/cover.js';
-import { logError } from '../core/errors.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
 } from '../project/reminders.js';
@@ -32,17 +30,6 @@ export function renderSettings(view, ctx) {
         <button class="btn btn-primary">Guardar</button>
         </fieldset>
       </form>
-
-      <section class="card" id="cover-card">
-        <h3>Foto de portada</h3>
-        <p class="muted small">Se ve a pantalla completa en el inicio y en el Panel. ${p.coverId || p.sample === 'torre3d' ? '' : 'Mientras no elijas una, se usa un plano del proyecto.'}</p>
-        <div class="cover-preview">${coverHTML()}</div>
-        ${adminNote}
-        <div class="actions-row">
-          <button type="button" class="btn btn-primary" id="cover-pick" ${lock}>${p.coverId ? 'Cambiar foto' : 'Elegir foto'}</button>
-          ${p.coverId ? `<button type="button" class="btn" id="cover-remove" ${lock}>Quitar foto</button>` : ''}
-        </div>
-      </section>
 
       <section class="card" id="scale-card"></section>
 
@@ -78,15 +65,6 @@ export function renderSettings(view, ctx) {
     </div>`;
 
   mountScaleCard(view.querySelector('#scale-card'), ctx);
-  paintCover(view.querySelector('#cover-card .scene'), p, ctx.sheets[0]);
-  view.querySelector('#cover-pick').addEventListener('click', async () => {
-    const next = await pickCover(p).catch(logError('Portada'));
-    if (next) ctx.rerender();
-  });
-  view.querySelector('#cover-remove')?.addEventListener('click', async () => {
-    await setCover(p).catch(logError('Portada'));
-    ctx.rerender();
-  });
   view.querySelector('#project-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));

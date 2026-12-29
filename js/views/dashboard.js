@@ -1,8 +1,5 @@
-import { STATUSES, statusOf, isOverdue, todayISO, dayISO, fileUrl } from '../core/db.js';
+import { STATUSES, statusOf, isOverdue, todayISO, dayISO } from '../core/db.js';
 import { esc, avatar, fmtDate } from '../core/ui.js';
-import { icon } from '../core/icons.js';
-import { recentOf } from '../core/recent.js';
-import { coverHTML, paintCover } from '../project/cover.js';
 import { openTaskDrawer, newTaskForm } from './taskDetail.js';
 import { renderProgressChart } from '../project/progresschart.js';
 
@@ -22,16 +19,11 @@ export function renderDashboard(view, ctx) {
   const open = tasks.filter((t) => statusOf(t.status).open);
   const overdue = open.filter(isOverdue);
   const weekAgo = Date.now() - 7 * 86400000;
-  const done = tasks.length - open.length;
   const closedWeek = tasks.filter((t) => !statusOf(t.status).open && (t.completedAt || 0) >= weekAgo);
   const today = todayISO();
   const in7 = dayISO(Date.now() + 7 * 86400000);
-  // Lo urgente (nº 271): lo vencido y lo que vence en 7 días, lo más atrasado primero
-  const urgent = open.filter((t) => t.dueDate && t.dueDate <= in7).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  // Los últimos planos abiertos aquí y, si faltan, los últimos que se subieron
-  const recent = recentOf(project.id).sheets.map((id) => ctx.sheet(id)).filter(Boolean);
-  const lastSheets = [...new Set([...recent, ...[...ctx.sheets].sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0))])].slice(0, 4);
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const upcoming = open.filter((t) => t.dueDate && t.dueDate >= today && t.dueDate <= in7).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const pct = tasks.length ? Math.round(((tasks.length - open.length) / tasks.length) * 100) : 0;
 
   const byStatus = STATUSES.map((s) => ({ label: s.label, value: tasks.filter((t) => t.status === s.id).length, color: s.color }));
   const catCount = {};
@@ -72,61 +64,37 @@ export function renderDashboard(view, ctx) {
     .sort((a, b) => b.n - a.n);
   const DETAILS = {
     total: () => `<h3>Tareas por estado</h3>${bars(byStatus, tasks.length)}${tasksLink('status=all', 'Ver todas las tareas')}`,
-    open: () => `<div class="kpi-cols"><div><h3>Por responsable</h3>${bars(byAssignee)}</div><div><h3>Por categoría</h3>${bars(byCat)}</div>${openSheets.length ? `<div><h3>Por plano</h3>${bars(openSheets.slice(0, 8).map(({ sh, n }) => ({ label: sh.name, value: n })))}</div>` : ''}</div>${tasksLink('status=open', 'Ver las abiertas')}`,
+    open: () => `<div class="kpi-cols"><div><h3>Por responsable</h3>${bars(byAssignee)}</div><div><h3>Por categoría</h3>${bars(byCat)}</div></div>${tasksLink('status=open', 'Ver las abiertas')}`,
     overdue: () => `<h3>Vencidas <span class="pill pill-danger">${overdue.length}</span></h3>${list(overdue, 'Nada vencido')}${overdue.length ? tasksLink('overdue=1', 'Ver todas las vencidas') : ''}`,
     closed: () => `<h3>Cerradas en los últimos 7 días</h3>${list(closedWeek.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)), 'Ninguna tarea cerrada en los últimos 7 días.', (t) => dayISO(t.completedAt))}`,
+    sheets: () => `<h3>Planos con tareas abiertas</h3>${openSheets.length ? `<ul class="mini-list">${openSheets.slice(0, 8).map(({ sh, n }) => `
+        <li class="mini-task"><a class="mini-sheet" href="#/p/${project.id}/plans/${sh.id}"><span class="mini-task-title">${esc(sh.docId ? `${sh.docName} · pág. ${sh.docPage}` : sh.name)}</span><span class="pill">${n} abierta${n === 1 ? '' : 's'}</span></a></li>`).join('')}</ul>` : '<p class="muted small">Ningún plano tiene tareas abiertas.</p>'}<a class="btn btn-sm kpi-more" href="#/p/${project.id}/plans">Ir a Planos ›</a>`,
   };
-  const kpi = (id, value, label, extra = '', more = '') => `
-      <button type="button" class="kpi kpi-btn glass ${extra}" data-kpi="${id}" aria-expanded="false" aria-controls="kpi-detail">
-        <span class="kpi-value">${value}</span><span class="kpi-label">${label}</span>${more}
+  const kpi = (id, value, label, extra = '') => `
+      <button type="button" class="kpi kpi-btn ${extra}" data-kpi="${id}" aria-expanded="false" aria-controls="kpi-detail">
+        <span class="kpi-value">${value}</span><span class="kpi-label">${label}</span><span class="kpi-chev" aria-hidden="true">›</span>
       </button>`;
-  const urgentRow = (t) => {
-    const late = isOverdue(t);
-    return `
-          <li class="urgent-row" data-task="${esc(t.id)}">
-            <button type="button">
-              <span class="dot" style="background:${statusOf(t.status).color}"></span>
-              <span class="urgent-text"><strong>${esc(t.title)}</strong><small>N.º ${t.number} · ${esc(ctx.sheet(t.sheetId)?.name || t.category || 'Sin plano')}</small></span>
-              <span class="urgent-date ${late ? 'late' : ''}">${late ? 'Venció' : t.dueDate === today ? 'Hoy' : esc(fmtDate(t.dueDate).replace(/ \d{4}$/, ''))}</span>
-            </button>
-          </li>`;
-  };
-  const people = ctx.members.length;
-  const facts = [`${ctx.sheets.length} ${ctx.sheets.length === 1 ? 'plano' : 'planos'}`, people ? `${people} ${people === 1 ? 'persona' : 'personas'}` : '', project.address && esc(project.address), project.client && `Cliente: ${esc(project.client)}`].filter(Boolean);
 
   view.innerHTML = `
-    <section class="cover panel-cover">
-      ${coverHTML()}
-      <div class="cover-text">
-        <h1 class="cover-name ${project.name.length > 26 ? 'long' : ''}">${esc(project.name)}</h1>
-        <p class="cover-facts">${facts.join(' · ')}</p>
+    <div class="page-head">
+      <div>
+        <h1 class="sec-title">Panel</h1>
+        <p class="muted">${esc(project.address || '')}${project.client ? ` · Cliente: ${esc(project.client)}` : ''}</p>
       </div>
-      <button class="btn btn-main write" id="new-task">${icon('plus', 20)} Nueva tarea</button>
-    </section>
+      <div class="actions"><button class="btn btn-primary write" id="new-task">+ Nueva tarea</button></div>
+    </div>
 
     <div class="kpis">
-      ${kpi('total', `${pct} %`, 'Avance', 'kpi-wide', `<span class="progress"><span style="width:${pct}%"></span></span>`)}
-      ${kpi('open', open.length, 'Por hacer')}
-      ${kpi('overdue', overdue.length, overdue.length === 1 ? 'Vencida' : 'Vencidas', overdue.length ? 'kpi-danger' : '')}
-      ${kpi('closed', done, done === 1 ? 'Terminada' : 'Terminadas')}
+      ${kpi('total', tasks.length, 'Tareas totales')}
+      ${kpi('open', open.length, 'Abiertas')}
+      ${kpi('overdue', overdue.length, 'Vencidas', overdue.length ? 'kpi-danger' : '')}
+      ${kpi('closed', closedWeek.length, 'Cerradas (7 días)')}
+      ${kpi('sheets', ctx.sheets.length, 'Planos')}
     </div>
     <section class="card kpi-detail hidden" id="kpi-detail" aria-live="polite"></section>
 
-    <div class="panel-main">
-      <section class="card panel-list">
-        <div class="panel-head"><h2>Lo urgente</h2>${urgent.length ? `<a href="#/p/${project.id}/tasks?status=open">Ver todas</a>` : ''}</div>
-        ${urgent.length ? `<ul class="urgent">${urgent.slice(0, 5).map(urgentRow).join('')}</ul>` : `<p class="muted panel-none">${open.length ? 'Nada vence en los próximos 7 días.' : 'No hay tareas por hacer.'}</p>`}
-      </section>
-      <section class="panel-plans">
-        <div class="panel-head"><h2>Últimos planos</h2>${ctx.sheets.length ? `<a href="#/p/${project.id}/plans">Ver todos</a>` : ''}</div>
-        ${lastSheets.length ? `<div class="plan-cards">${lastSheets.map((s) => `
-          <a class="card plan-card" href="#/p/${project.id}/plans/${esc(s.id)}"><span class="plan-thumb"><img data-thumb="${esc(s.thumbId || s.fileId || '')}" alt="" /></span><strong>${esc(s.name)}</strong></a>`).join('')}</div>`
-    : `<div class="card"><p class="muted">Este proyecto aún no tiene planos.</p><a class="btn write" href="#/p/${project.id}/plans">Subir planos</a></div>`}
-      </section>
-    </div>
-
     <div class="card progress-card">
-      <h3>Avance de tareas</h3>
+      <strong>Avance de tareas</strong>
       <div class="progress-row">
         <div class="row-between"><span>Esta semana <span class="muted small">(${fmtShort(monday)} – ${fmtShort(sunday)})</span></span><span><strong>${weekPct} %</strong> <span class="muted small">· ${weekClosed} de ${weekTasks.length}</span></span></div>
         <div class="progress progress-week"><span style="width:${weekPct}%"></span></div>
@@ -139,6 +107,10 @@ export function renderDashboard(view, ctx) {
     </div>
 
     <div class="grid dash-grid">
+      <section class="card">
+        <h3>Próximos 7 días</h3>
+        ${upcoming.length ? `<ul class="mini-list">${upcoming.slice(0, 8).map((t) => taskRow(t)).join('')}</ul>` : '<p class="muted small">Sin vencimientos próximos.</p>'}
+      </section>
       <section class="card">
         <h3>Actividad reciente</h3>
         <ul class="activity">${tasks
@@ -180,14 +152,8 @@ export function renderDashboard(view, ctx) {
   let last = null;
   try { last = sessionStorage.getItem(`obraplan.dashKpi.${project.id}`); } catch { /* sin almacenamiento */ }
   if (last && DETAILS[last]) openKpi(last);
-  paintCover(view.querySelector('.scene'), project, lastSheets[0]);
-  view.querySelectorAll('img[data-thumb]').forEach(async (img) => {
-    const url = await fileUrl(img.dataset.thumb).catch(() => '');
-    if (url) img.src = url;
-    else img.remove();
-  });
   renderProgressChart(view.querySelector('#progress-chart'), tasks);
 
-  view.querySelectorAll(':is(.dash-grid, .urgent) [data-task]').forEach((el) => el.addEventListener('click', () => openTaskDrawer(ctx, el.dataset.task)));
+  view.querySelectorAll('.dash-grid [data-task]').forEach((el) => el.addEventListener('click', () => openTaskDrawer(ctx, el.dataset.task)));
   view.querySelector('#new-task').addEventListener('click', () => newTaskForm(ctx));
 }

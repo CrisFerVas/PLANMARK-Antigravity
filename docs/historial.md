@@ -2692,3 +2692,8 @@ en el mismo commit que el cambio.
     - Fallos vistos al probar: los botones fijos tapaban el texto al bajar (ahora suben con la foto), el vidrio claro se veía gris en PC (más opaco) y la animación de entrada apagaba el desenfoque (sin animación en `.lux`).
     - Pruebas: `cover.test.mjs` (7), en teléfono y PC; la del aspecto sigue exigiendo superficies lisas en el resto de pantallas. **Sin medir** en un teléfono real.
     - En GitHub falló una prueba de sincronización ajena a esto: pasaba su margen de 40 s como dato de `until` (4.º argumento, `{ timeout }`) y esperaba solo 10 s. Corregida, con 90 s.
+
+272. **Vuelta al aspecto anterior (v278)**. El usuario probó el aspecto del nº 271 y dijo «No me gustó mucho, vuelve a lo anterior»: el inicio, el Panel, el menú y los colores quedan como en la v276. **No volver a proponer** foto de
+    portada, vidrio, luz ambiental ni la barra de abajo.
+    - Código de la v276 restaurado y quitados `css/scene.css`, `cover.js`, `recent.js`, las dos imágenes y `cover.test.mjs` (siguen en el commit `155a802`). Se conserva el arreglo del margen en `teamsync.test.mjs`.
+    - En sus datos pueden quedar `project.coverId`, el archivo «Portada.jpg» y `obraplan.recent`: se ignoran.
