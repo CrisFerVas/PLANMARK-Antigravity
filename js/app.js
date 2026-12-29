@@ -3,6 +3,7 @@ import { esc, toast, initials, trackOverlay, logError, appBusy, drawingNow } fro
 import { icon } from './core/icons.js';
 import { applyTheme } from './core/theme.js';
 import { startPerf } from './core/perf.js';
+import { markOpened } from './core/recent.js';
 import { statusOf, isOverdue } from './core/db.js';
 import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, updateAccount, api } from './core/sync.js';
 import { renderAuth } from './views/auth.js';
@@ -73,6 +74,15 @@ function taskShortcuts(ctx) {
     { id: 'verify', label: 'Por verificar', icon: 'check', n: ctx.tasks.filter((t) => t.status === 'done').length, q: 'status=done' },
     { id: 'all', label: 'Todas las tareas', icon: 'list', n: ctx.tasks.length, q: 'status=all' },
   ].filter(Boolean);
+}
+
+/** Barra de abajo en el teléfono (nº 271): lo que más se usa a un toque, y el menú completo en «Más». */
+function tabbarHTML(ctx, section) {
+  const main = ['dashboard', 'plans', 'tasks'];
+  return `<nav class="tabbar" aria-label="Accesos del proyecto">
+      ${main.map((id) => `<a href="#/p/${ctx.project.id}/${id}" class="${section === id ? 'active' : ''}" ${section === id ? 'aria-current="page"' : ''}>${icon(SECTION[id].icon)}<span>${SECTION[id].label}</span></a>`).join('')}
+      <button type="button" data-tab-more class="${main.includes(section) ? '' : 'active'}">${icon('menu')}<span>Más</span></button>
+    </nav>`;
 }
 
 function sidebarHTML(ctx, section, query) {
@@ -313,8 +323,6 @@ async function route() {
   document.getElementById('modal-root').innerHTML = ''; // los diálogos no sobreviven a un cambio de pantalla
   window.dispatchEvent(new Event('obraplan:route')); // ya se cerraron: quien quiera abrir una ventana tras navegar puede hacerlo
 
-  // La pantalla de inicio (lista de proyectos) lleva el fondo del color del tema
-  document.body.classList.toggle('home-screen', !parts[0]);
   if (parts[0] === 'invite' && parts[1]) return openInvite(parts[1]);
 
   if (parts[0] !== 'p' || !parts[1]) {
@@ -325,6 +333,7 @@ async function route() {
     current = account || config || receive ? null : { projects: true };
     document.body.classList.remove('readonly');
     app.innerHTML = `
+      <div class="${parts[0] ? '' : 'lux lux-home'}">
       <header class="topbar">
         <a class="brand" href="#/"><img src="icons/icon-64.png" alt="" /> PlanMark</a>
         <span class="spacer"></span>
@@ -332,7 +341,8 @@ async function route() {
         <button class="icon-btn app-menu-btn" data-appmenu title="Configuración de la app" aria-label="Configuración de la app" aria-haspopup="menu">${icon('settings')}</button>
         ${userMenu()}
       </header>
-      <main class="page" id="view"></main>`;
+      <main class="page" id="view"></main>
+      </div>`;
     bindChrome();
     if (account) await renderAccount(document.getElementById('view'));
     else if (receive) await renderReceive(document.getElementById('view'), new URLSearchParams(query));
@@ -358,6 +368,7 @@ async function route() {
   }
 
   current = { ctx };
+  markOpened(projectId, section === 'plans' && ctx.sheet(rest[0]) ? rest[0] : null);
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
   if (ctx.oldSamples.length) Promise.all(ctx.oldSamples.map((m) => purgeModel(m))).then(() => (ctx.oldSamples = [])).catch(logError('Modelos 3D: quitar casa de ejemplo'));
   if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
@@ -374,7 +385,7 @@ async function route() {
   }
   const menuScroll = document.querySelector('.sidebar')?.scrollTop || 0;
   if (!keepShell) app.innerHTML = `
-    <div class="shell ${fullBleed ? 'shell-full' : ''}">
+    <div class="shell ${fullBleed ? 'shell-full' : 'shell-float'} ${section === 'dashboard' ? 'lux lux-panel' : ''}">
       ${sidebarHTML(ctx, section, query)}
       <main class="content">
         ${fullBleed ? '' : `
@@ -390,9 +401,10 @@ async function route() {
         ${readonly ? '<div class="readonly-banner">Solo lectura: eres seguidor de este proyecto. Pide a un administrador que cambie tu rol si necesitas editar.</div>' : ''}
         <div id="view" class="view"></div>
       </main>
+      ${fullBleed ? '' : tabbarHTML(ctx, section)}
     </div>`;
   if (!keepShell) {
-    app.querySelector('[data-drawer]')?.addEventListener('click', openDrawer);
+    app.querySelectorAll('[data-drawer], [data-tab-more]').forEach((b) => b.addEventListener('click', openDrawer));
     bindSidebar(ctx.project, section, menuScroll);
     bindChrome();
   }

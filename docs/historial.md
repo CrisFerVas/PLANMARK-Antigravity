@@ -2678,3 +2678,16 @@ en el mismo commit que el cambio.
     - **«Equipo» se llama ahora «Personas»** (se confundía con «Equipos»); la dirección sigue siendo `#/p/:id/team`. Iconos repetidos cambiados: Tableros, Por verificar y Todas las tareas.
     - Azul marino en los dos temas (`--side*`), filas de 34 px en PC y 44 px en teléfono. Las reglas antiguas del menú se quitaron de `styles.css`.
     - Pruebas: `projectnav.test.mjs`, en teléfono y PC.
+
+271. **Aspecto nuevo del inicio y del Panel (v277)**. El usuario pidió seis requisitos (jerarquía visual, cuadrícula de 8 puntos, escala tipográfica, imagen a pantalla completa, vidrio en capas y luz ambiental), vio la propuesta con
+    imágenes y dijo «Me gusta, aplica quiero probarla». Se hace por partes: primero el inicio y el Panel. **Cambia lo decidido en los nº 225-228** (sin transparencias), solo en esas dos pantallas por ahora.
+    - Todo en `css/scene.css` (las seis reglas, arriba del archivo). `.lux` redefine los colores de siempre como vidrio, así que las tarjetas existentes valen sin tocarlas. Las reglas viejas del inicio y del Panel salieron de `styles.css`.
+    - **Portada** (`js/project/cover.js`): la foto elegida (`project.coverId`, archivo «Portada.jpg» de 2400 px como mucho, sincronizado y en las copias) o, si no hay, el plano del proyecto dibujado en azul con la vista ligera del nº 256.
+      Se elige en Ajustes del proyecto o en el ⋮ del inicio. El proyecto de ejemplo lleva la Torre Mirador al atardecer, dibujada con su propio modelo (`icons/portada-v.webp` y `-h.webp`).
+    - **Inicio**: el último proyecto abierto en el dispositivo (`js/core/recent.js`, `obraplan.recent`) a pantalla completa, con «Continuar en <último plano>»; los demás, en una lista. Los proyectos se abren ahora por el **Panel**
+      (antes, por Planos). «Nuevo proyecto», «Importar» y «Tutoriales», al final; sin botón «+» flotante ni saludo.
+    - **Panel**: portada, avance y tres cifras, «Lo urgente» (vencido o que vence en 7 días) y «Últimos planos». Lo demás sigue debajo; los planos con tareas abiertas están en el detalle de «Por hacer».
+    - **Barra de abajo** en el teléfono (Panel, Planos, Tareas, Más) en todas las secciones menos el visor. En PC, el menú va separado del borde. La sección actual del menú, en amarillo.
+    - **Fluidez**: desenfoque solo sobre la foto y ninguno con la app en nivel Ligero o Mínimo (nº 260). El visor de planos no cambia.
+    - Fallos vistos al probar: los botones fijos tapaban el texto al bajar (ahora suben con la foto), el vidrio claro se veía gris en PC (más opaco) y la animación de entrada apagaba el desenfoque (sin animación en `.lux`).
+    - Pruebas: `cover.test.mjs` (7), en teléfono y PC; la del aspecto sigue exigiendo superficies lisas en el resto de pantallas. **Sin medir** en un teléfono real.

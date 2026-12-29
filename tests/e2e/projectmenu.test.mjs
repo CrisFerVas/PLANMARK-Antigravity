@@ -87,7 +87,7 @@ for (const desktop of [false, true]) {
   });
 }
 
-test('el botón + no tapa el ⋮ del último proyecto: la lista se desliza por encima (nº 117)', async () => {
+test('los botones del final no tapan el ⋮ del último proyecto (nº 117)', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   await loadDemo(page);
@@ -102,11 +102,11 @@ test('el botón + no tapa el ⋮ del último proyecto: la lista se desliza por e
   await settle(page);
   await page.evaluate(() => window.scrollTo(0, 1e6));
   await page.waitForTimeout(300);
-  const { menuBottom, fabTop } = await page.evaluate(() => ({
+  const { menuBottom, newTop } = await page.evaluate(() => ({
     menuBottom: [...document.querySelectorAll('[data-pmenu]')].at(-1).getBoundingClientRect().bottom,
-    fabTop: document.querySelector('.fab').getBoundingClientRect().top,
+    newTop: document.querySelector('#new').getBoundingClientRect().top,
   }));
-  assert.ok(menuBottom < fabTop, `el último ⋮ (${menuBottom}) queda por encima del + (${fabTop})`);
+  assert.ok(menuBottom < newTop, `el último ⋮ (${menuBottom}) queda por encima de «Nuevo proyecto» (${newTop})`);
   await expectNoErrors(page, errors);
   await context.close();
 });

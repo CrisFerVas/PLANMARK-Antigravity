@@ -25,9 +25,9 @@
   --side-muted: #a3b7d3;
   --side-line: #21406f;
   --side-hover: #15366a;
-  --side-on: #0a54b2;
-  --side-on-text: #ffffff;
-  --side-on-icon: #eec14f;
+  --side-on: #eec14f;
+  --side-on-text: #012357;
+  --side-on-icon: #012357;
   --danger: #a93226;
   --danger-soft: #f6e4e1;
   --danger-text: #a93226;
@@ -155,21 +155,12 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 .card { background: var(--surface); border: 1px solid var(--border); padding: 16px; box-shadow: var(--shadow); }
 .grid { display: grid; gap: 16px; }
 
-.project-card { display: flex; flex-direction: column; transition: transform .15s, border-color .15s; }
-.project-card h3 { margin: 0; }
-.project-badge { display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); font-weight: 800; flex: none; }
-.project-card-stats { display: flex; }
 .empty { text-align: center; padding: 56px 20px; border: 2px dashed var(--border); border-radius: var(--radius); background: var(--surface); }
 .empty-icon { font-size: 2.6rem; margin-bottom: 8px; }
 .empty .actions { justify-content: center; margin-top: 16px; }
 .dragging { outline: 3px dashed var(--accent); outline-offset: -8px; }
 
 /* ---------- Panel ---------- */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
-.kpi-value { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.kpi-label { color: var(--muted); font-size: .85rem; }
-.kpi-danger .kpi-value { color: var(--danger); }
 .progress-card { margin-bottom: 16px; }
 .progress { margin-top: 10px; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-sm); transition: width .15s; }
@@ -589,10 +580,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
   .task-title-cell { font-size: .98rem; }
   .page-head .actions .btn, .page-head .actions .seg-toggle { flex: 1 1 auto; }
 
-  /* Rejillas que no deben exigir más ancho que la pantalla */
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kpi { padding: 12px; }
-  .kpi-value { font-size: 1.5rem; }
 }
 .cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
 .dash-grid { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
@@ -1299,11 +1286,6 @@ a.plan-ref > div:last-child { display: flex; flex-direction: column; gap: 4px; }
 .tool-rail { border-radius: var(--radius); }
 .flyout { border-radius: var(--radius); }
 
-/* Pantalla de inicio (lista de proyectos): colores en los bloques nº 105 (claro) y nº 107 (oscuro), al final */
-body.home-screen { min-height: 100vh; }
-body.home-screen #view > .muted .link { text-decoration: underline; font-weight: 600; }
-body.home-screen .fab { box-shadow: var(--shadow-lg); }
-
 /* Aviso de copia de seguridad antigua (pantalla de inicio) */
 .backup-warning { margin-bottom: 16px; border-left: 4px solid var(--warn); }
 .backup-warning p { margin: 6px 0 10px; }
@@ -1329,52 +1311,6 @@ span.app-ico > svg, .config-card h3 .app-ico svg, .config-danger h3 .app-ico svg
 .app-menu-item strong { font-size: .98rem; }
 .app-menu-item small { font-size: .8rem; }
 .config-card h3 { gap: 12px; }
-
-/* ---------- Pantalla de inicio (nº 49) ---------- */
-.home-hello h1 { margin: 0; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
-.home-hello p { margin: 4px 0 0; color: var(--muted); }
-@media (max-width: 520px) {
-  .home-hello h1 { font-size: 1.5rem; }
-}
-
-.home-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.home-sec-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.08rem; }
-.home-projects-head { margin-top: 6px; scroll-margin-top: 70px; }
-.home-tools { display: flex; align-items: center; gap: 8px; }
-.home-tool { background: var(--surface); color: var(--text); border-radius: var(--radius); }
-.home-search { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border-radius: var(--radius); background: var(--surface); color: var(--muted); }
-.home-search input { border: 0; background: transparent; padding: 0; width: 110px; min-height: 0; color: var(--text); outline: none; box-shadow: none; }
-
-/* Requiere atención */
-
-/* Tarjetas de proyecto con portada */
-.project-grid { gap: 14px; }
-.project-card { padding: 0; gap: 0; overflow: hidden; }
-.project-card[hidden] { display: none; }
-.project-cover {
-  position: relative; height: 112px; overflow: hidden;
-  background: var(--accent);
-}
-.project-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; background: #fff; filter: saturate(.9); }
-.project-cover-pattern { position: absolute; inset: 0; background: var(--surface-2); }
-.project-card .project-badge {
-  position: absolute; left: 14px; bottom: 10px; z-index: 1; width: auto; min-width: 46px; height: 34px; padding: 0 10px; border-radius: var(--radius);
-  background: var(--surface); color: var(--accent); font-size: .85rem; letter-spacing: .03em; box-shadow: var(--shadow-sm);
-}
-.project-late { position: absolute; right: 10px; top: 10px; z-index: 1; padding: 4px 9px; border-radius: 2px; background: var(--danger); color: var(--on-danger); font-size: .72rem; font-weight: 650; }
-.project-body { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 14px; }
-.project-body h3 { font-size: 1.08rem; line-height: 1.25; }
-.project-address { display: flex; align-items: center; gap: 4px; margin: -4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-address svg { flex: none; }
-.project-progress { height: 6px; border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
-.project-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.project-card-stats { flex-wrap: wrap; gap: 6px 14px; font-size: .86rem; }
-.project-pct { margin-left: auto; color: var(--muted); }
-.project-updated { margin: 0; }
-/* Orden: proyectos primero; resumen, aviso de copia y «Requiere atención» debajo (al bajar) */
-.home-hero { margin: 0 0 14px; }
-.home-hello h1 { font-size: 1.4rem; }
-.home-hello p { font-size: .88rem; }
 
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { background: var(--accent-hover); }
@@ -1669,21 +1605,12 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 @media (prefers-reduced-motion: reduce) { .stage.glide { transition: none; } .find-hit.current { animation: none; } }
 .viewer-canvas:has(#sel-bar:not(.hidden)) .version-chip { display: none; } /* no tapa la barra de la selección */
 
-/* Panel (nº 75): tarjetas de resumen que despliegan su detalle y avance de tareas semanal + general */
+/* Panel (nº 75): tarjetas de resumen que despliegan su detalle y avance de tareas semanal + general (aspecto en scene.css) */
 .kpi-btn { position: relative; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.kpi-chev {
-  position: absolute; top: 10px; right: 12px; font-size: 1.3rem; line-height: 1; color: var(--muted);
-  transition: transform .15s var(--ease-mac, ease), color .15s;
-}
-.kpi-btn.kpi-open { border-color: color-mix(in srgb, var(--accent) 65%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow); }
-.kpi-btn.kpi-open .kpi-chev { transform: rotate(90deg); color: var(--accent); }
-.kpi-detail { margin: -4px 0 16px; }
-.kpi-detail h3 { margin-top: 0; }
 .kpi-detail-in { animation: kpi-detail-in .15s var(--ease-mac, ease-out) both; transform-origin: top center; }
 @keyframes kpi-detail-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
 .kpi-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
 .kpi-more { margin-top: 12px; }
-.mini-sheet { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
 .progress-card .progress-row { margin-top: 12px; }
 .progress-card .progress-row .row-between { margin-bottom: 6px; gap: 8px; }
 .progress-week > span { background: var(--muted); }
@@ -1693,8 +1620,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .modal-backdrop .modal :is(header:not(.modal-head), footer) { background: transparent; }
 /* PC (ratón): respuesta al pasar por encima en lo nuevo (resumen del Panel, resultados de texto) */
 @media (hover: hover) and (pointer: fine) {
-  .kpi-btn:hover:not(.kpi-open) { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
-  .kpi-btn:hover .kpi-chev { color: var(--accent); }
   .tr-item:hover { border-color: var(--muted); }
   .find-bar .icon-btn:hover { background: var(--surface-2); }
 }
@@ -1703,7 +1628,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .trash-section:first-of-type { margin-top: 4px; }
 .trash-thumb-ico { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: none; }
 .tv-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; } /* cambiar el estado sin poder editar la tarea (nº 82) */
-.home-projects-head + .project-grid + .backup-warning, .project-grid + .backup-warning { margin-top: 16px; }
 
 .config-card label.check { display: flex; align-items: center; gap: 8px; font-size: .88rem; } .config-card label.check input { width: auto; margin: 0; }
 /* Desplegables de cristal (nº 76): el texto y los iconos siguen al cristal (tema), no a la barra (nº 85) */
@@ -1979,7 +1903,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .photo-stage-video { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; background: #000; }
 
 /* nº 116: ⋮ en cada tarjeta de proyecto (ajustes, copia del proyecto, eliminar) y ventana de eliminar para siempre */
-.project-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .project-more { position: relative; flex: none; width: 48px; height: 48px; margin: -12px -14px -12px 0; border-radius: 50%; color: var(--text);
   background: color-mix(in srgb, var(--text) 8%, transparent); }
 .project-more svg { width: 24px; height: 24px; }
@@ -2650,21 +2573,8 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
    ========================================================================= */
 .card.backup-warning { border-left: 4px solid var(--warn); }
 :is(.kpi, .folder-card, .sheet-card, .project-card, .model-card, .trash-item, .tr-item, .board-card, .table-wrap) { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: none; }
-/* Resumen del Panel en una sola franja */
-.kpis { gap: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.kpis .kpi { border: 0; border-right: 1px solid var(--border); border-radius: 0; }
-.kpis .kpi:last-child { border-right: 0; }
-.kpis .kpi.kpi-open { background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--accent); }
-.kpi-chev { display: none; }
-.kpi-value { font-weight: 600; }
-@media (max-width: 900px) {
-  .kpis { grid-template-columns: repeat(5, 1fr); }
-  .kpis .kpi { padding: 10px 4px; min-width: 0; text-align: center; }
-  .kpi-label { font-size: .68rem; line-height: 1.15; }
-  .kpi-value { font-size: 1.3rem; }
-}
-.progress, .project-progress { height: 4px; }
-.progress, .progress span, .project-progress, .project-progress span, .bar-track, .bar-fill, .viz-cat-track, .viz-cat-fill, .storage-bar, .storage-bar span { border-radius: 0; }
+.progress { height: 4px; }
+.progress, .progress span, .bar-track, .bar-fill, .viz-cat-track, .viz-cat-fill, .storage-bar, .storage-bar span { border-radius: 0; }
 /* Estado de una tarea: punto de color y texto */
 .status-pill { padding: 0; border: 0; background: none; font-weight: 500; }
 .task-sub > span, .form-card-meta > span { display: inline-flex; align-items: center; gap: 4px; }
@@ -2673,9 +2583,8 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .seg-toggle button.active { background: var(--surface-2); color: var(--text); font-weight: 650; }
 .table th { font-size: .82rem; letter-spacing: 0; }
 /* Portada del proyecto: sin velo; el código, en una etiqueta en la esquina */
-.project-card .project-badge { left: 0; bottom: 0; height: auto; min-width: 0; padding: 5px 16px; border-radius: 0; color: var(--text); font-size: .8rem; box-shadow: none; }
-.project-more, .home-tool { background: transparent; border-color: transparent; }
-:root[data-theme="dark"] :is(.project-cover, .sheet-thumb) img { filter: brightness(.86); }
+.project-more { background: transparent; border-color: transparent; }
+:root[data-theme="dark"] .sheet-thumb img { filter: brightness(.86); }
 /* Lista de tareas en el teléfono: un solo bloque con filas */
 @media (max-width: 900px) {
   .table-wrap { background: var(--surface); border: 1px solid var(--border); overflow: hidden; }
@@ -2721,10 +2630,7 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 /* Acentos */
 .sidebar .nav-item.active svg { color: var(--side-on-icon); }
 .fab, .fab:hover { background: var(--fab); color: var(--on-fab); }
-.progress > span, .project-progress > span { background: var(--fill); }
-.kpi-value { color: var(--accent); }
-.kpi-danger .kpi-value { color: var(--danger-text); }
-.project-card .project-badge { background: var(--bar); color: var(--bar-text); }
+.progress > span { background: var(--fill); }
 /* ⚙ › Apariencia: Claro u Oscuro y los colores (muestras fijas: no dependen del tema que se está viendo) */
 .theme-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 460px; }
 .theme-opt { display: grid; gap: 10px; padding: 10px; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; font-weight: 600; }
@@ -2894,8 +2800,8 @@ button.link { min-height: 24px; }
 /* nº 246 · Ningún texto se sale de su tarjeta ni ensancha la pantalla. Los nombres largos sin espacios se parten, y los botones con
    frases bajan de línea dentro de tarjetas y ventanas. (`anywhere` cuenta al calcular el ancho mínimo; `break-word` no) */
 body { overflow-wrap: break-word; }
-:is(.member-info, .task-title-cell, .board-card p, .project-body h3, .modal-head h2, .modal-body, .share-name, .config-card, .card h2, .card h3) { overflow-wrap: anywhere; }
-:is(.modal-head h2, .project-body, .pdel > *, .pdel-warn div) { min-width: 0; }
+:is(.member-info, .task-title-cell, .board-card p, .modal-head h2, .modal-body, .share-name, .config-card, .card h2, .card h3) { overflow-wrap: anywhere; }
+:is(.modal-head h2, .pdel > *, .pdel-warn div) { min-width: 0; }
 .pdel { grid-template-columns: minmax(0, 1fr); }
 .modal-head > .icon-btn { flex: none; }
 .filters.expanded > select, .bulk-bar select { min-width: 0; max-width: 100%; }
@@ -2955,9 +2861,6 @@ body { overflow-wrap: break-word; }
 }
 
 /* Nº 249: debajo de los proyectos, el de ejemplo y los tutoriales */
-.home-more { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 18px 0 0; }
-.home-more .btn { min-width: min(100%, 230px); justify-content: center; }
-@media (min-width: 901px) { .home-more { flex-direction: row; justify-content: center; } }
 
 /* ---------- Invitaciones por correo con rol (nº 251) ---------- */
 .inv-project { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; overflow-wrap: anywhere; }

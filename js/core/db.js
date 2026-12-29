@@ -488,6 +488,7 @@ export async function importProject(backup) {
   };
   const project = { ...backup.project, id: remap(backup.project.id), updatedAt: Date.now() };
   if (project.planScale?.sheetId) project.planScale = { ...project.planScale, sheetId: remap(project.planScale.sheetId) };
+  if (project.coverId) project.coverId = remap(project.coverId);
   const pid = project.id;
   await db.put('projects', project);
   for (const f of backup.files || []) {

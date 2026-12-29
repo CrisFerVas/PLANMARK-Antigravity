@@ -19,10 +19,10 @@ test('arranca, carga el proyecto de ejemplo y recorre todas las pantallas sin er
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   assert.ok(await page.locator('.empty').isVisible(), 'sin proyectos se ve el estado vacío');
-  assert.ok(await page.evaluate(() => document.body.classList.contains('home-screen')), 'la pantalla de inicio lleva su fondo');
+  assert.ok(await page.evaluate(() => !!document.querySelector('.lux-home .scene')), 'la pantalla de inicio lleva su foto');
 
   const pid = await loadDemo(page);
-  assert.equal(await page.evaluate(() => document.body.classList.contains('home-screen')), false);
+  assert.equal(await page.locator('.lux').count(), 0);
   for (const section of ['dashboard', 'plans', 'tasks', 'models', 'forms', 'team', 'settings', 'trash']) {
     await page.goto(`${server.url}#/p/${pid}/${section}`);
     await page.waitForSelector('.appbar', { timeout: 10000 });
@@ -121,7 +121,7 @@ test('migración: los datos de una base de datos antigua (v1) siguen apareciendo
   );
   await openApp(page, server.url);
   await page.waitForSelector('.project-card');
-  assert.match(await page.locator('.project-card h3').innerText(), /Proyecto antiguo/);
+  assert.match(await page.locator('.project-card h1').innerText(), /Proyecto antiguo/);
   await page.click('.project-card');
   await page.waitForSelector('.appbar');
   await page.goto(`${server.url}#/p/p-antiguo/tasks`);
@@ -138,9 +138,9 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
   await page.waitForSelector('.project-card');
   // El resumen de tareas está en el Panel de cada proyecto, no en el inicio
   assert.equal(await page.locator('.home-stats, .home-attention, .home-summary').count(), 0);
-  assert.match(await page.locator('.project-card').first().innerText(), /8\s*abiertas/);
-  // Portada con la miniatura del primer plano
-  await page.waitForFunction(() => document.querySelector('.project-cover img')?.src.startsWith('blob:'));
+  assert.match(await page.locator('.project-card').first().innerText(), /8 por hacer/);
+  // Sin foto elegida, la portada es su plano dibujado en azul
+  await page.waitForFunction(() => document.querySelector('.home-cover .scene-plan canvas')?.width > 100);
 
   // Varios proyectos → aparece el buscador
   await page.evaluate(async () => {
@@ -216,17 +216,17 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
         assert.ok(r >= min, `${colorScheme}, ${colors}: ${a} sobre ${b} = ${r.toFixed(2)}`);
       }
     }
-    // Nada con desenfoque, ni barras, menús o tarjetas translúcidos o con degradado
-    for (const hash of ['#/', `#/p/${pid}/dashboard`, `#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
+    // Vidrio solo en el inicio y el Panel (nº 271); en el resto, ni desenfoque ni barras, menús o tarjetas translúcidos o con degradado
+    for (const hash of [`#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
       await page.goto(server.url + hash);
       await settle(page);
-      const bad = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar, .card, .kpis, .folder-card, .project-card, .table-wrap, .btn, .fab')].filter((e) => e.offsetParent).filter((e) => {
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar, .card, .folder-card, .table-wrap, .btn, .fab, .tabbar')].filter((e) => e.offsetParent || e.matches('.tabbar')).filter((e) => {
         const s = getComputedStyle(e);
         const alpha = s.backgroundColor.match(/rgba\(.*, ([\d.]+)\)/);
-        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 18;
+        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] > 0 && +alpha[1] < 1);
       }).map((e) => e.className));
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
-      const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
+      const heads = await page.evaluate(() => [...document.querySelectorAll('.appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
       assert.ok(heads.length && heads.every((c) => c === 'rgb(1, 35, 87)'), `${hash}: encabezados ${heads}`);
     }
   }
@@ -631,7 +631,7 @@ for (const desktop of [false, true]) {
     await openApp(page, server.url);
     const pid = await loadDemo(page);
     // En cuanto la pantalla nueva está pintada, lo que hay bajo el dedo es ella (antes, ~0,35 s congelada)
-    for (const [hash, sel] of [[`#/p/${pid}/dashboard`, '.kpis'], [`#/p/${pid}/plans`, '.folder-card'], ['#/', '.project-card']]) {
+    for (const [hash, sel] of [[`#/p/${pid}/dashboard`, '.kpis'], [`#/p/${pid}/plans`, '.folder-card'], ['#/', '.home-cover .btn-main']]) {
       const hit = await page.evaluate(([h, s]) => new Promise((resolve) => {
         const look = () => {
           const el = document.querySelector(s);

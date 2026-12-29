@@ -44,11 +44,11 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 3. ESTRUCTURA Y NAVEGACIÓN
 --------------------------
-- Pantalla de inicio: lista de proyectos (tarjetas), botón flotante "+" para crear, cargar proyecto de ejemplo
-  e importar copia. Arriba a la derecha, un botón ⚙ que despliega un menú (vidrio esmerilado) con la
+- Pantalla de inicio: el último proyecto abierto con su foto de portada a pantalla completa y "Continuar en <último
+  plano>"; debajo, la lista de los demás, crear, cargar proyecto de ejemplo e importar copia. Arriba a la derecha, un botón ⚙ que despliega un menú (vidrio esmerilado) con la
   CONFIGURACIÓN DE LA APP (ver sección 12).
-- Al abrir un proyecto se entra directamente en PLANOS.
-- En el móvil no hay barra inferior: barra superior con ☰ (sección + nombre del proyecto) que abre un menú
+- Al abrir un proyecto se entra en el PANEL.
+- En el móvil, barra inferior con Panel, Planos, Tareas y Más (el menú completo), y barra superior con ☰ (sección + nombre del proyecto) que abre un menú
   lateral deslizante con: Panel, Planos, Tareas, Partes e inspecciones, Equipo, Ajustes del proyecto; un bloque
   "Tareas" con accesos y su número (Mis tareas, Abiertas, Vencidas, Todas); "Configuración de la app" y "Todos
   los proyectos". En escritorio ese menú queda fijo a la izquierda.
