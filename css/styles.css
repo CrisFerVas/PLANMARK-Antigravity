@@ -3033,9 +3033,8 @@ body { overflow-wrap: break-word; }
   .pe-tip, .pe-edit { bottom: auto; top: 8px; }
 }
 /* Unidad de la medida */
-.dim-units { display: flex; gap: 8px; margin-top: 12px; }
-.dim-units label { flex: 1; cursor: pointer; }
-.dim-units input { position: absolute; opacity: 0; }
-.dim-units span { display: grid; place-items: center; min-height: 44px; border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); font-weight: 600; }
-.dim-units input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.dim-units input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Descripción de una medida (nº 276): arriba en pantallas táctiles, para que el teclado no tape los botones */
+@media (pointer: coarse) {
+  .modal-backdrop:has(#dim-value) { place-items: start center; padding-top: clamp(8px, 14vh, 140px); }
+}

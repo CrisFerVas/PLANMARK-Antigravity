@@ -2721,3 +2721,7 @@ en el mismo commit que el cambio.
 275. **Barra de la foto plegada = solo mirar (v281)**. Al plegar las herramientas seguía puesta la última (la medida) y el dedo dibujaba. Ahora, plegada, no hay herramienta: se suelta lo seleccionado, se quita la ayuda, un dedo mueve la foto,
     dos la amplían (y al levantar uno, el otro la sigue moviendo) y el doble toque amplía o la muestra entera. Al desplegarla vuelve la herramienta que había, nunca la papelera. La flecha del botón apunta hacia arriba cuando está plegada. Prueba en
     `photoeditor.test.mjs` (teléfono y PC).
+
+276. **Descripción libre en la medida de una foto (v282)**. El usuario no quería «¿Cuánto mide?» con unidades, sino como Fieldwire: «Agregar descripción», un campo libre y Cancelar/Confirmar (`askDim`; `DIM_UNITS` quitado; las medidas ya puestas se conservan).
+    La ventana se abre y enfoca el campo dentro del gesto, sin esperar a guardar la flecha (en su captura el teclado no había salido; en Chromium sin interfaz no se puede comprobar), y va arriba en pantallas táctiles. Los textos largos se reparten en renglones
+    y no se salen de la foto (`dimLabel`, `wrapWords`). Prueba en `photoeditor.test.mjs`.

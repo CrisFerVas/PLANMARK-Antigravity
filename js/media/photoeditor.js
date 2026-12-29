@@ -18,7 +18,7 @@ const GROUPS = { draw: ['pen', 'marker'], shapes: ['arrow', 'line', 'rect', 'ell
 const PHOTO_TOOLS = [...GROUPS.draw, ...GROUPS.shapes, 'dim', 'text', 'hand'];
 const NAMES = { hand: 'Mover', dim: 'Medida' };
 const TIPS = {
-  dim: 'Arrastra de un punto a otro y escribe la medida',
+  dim: 'Arrastra de un punto a otro y agrega una descripción',
   text: 'Toca donde quieres escribir',
   hand: 'Arrastra una anotación para moverla',
   eraser: 'Toca lo que quieras borrar',
@@ -117,7 +117,7 @@ export function openPhotoAnnotator(ctx, fileId) {
       area.dataset.tool = viewing() ? 'hand' : s.tool;
       const editable = ['dim', 'text'].includes(sel?.type);
       $('#pe-edit').classList.toggle('hidden', !editable);
-      if (editable) $('#pe-edit span').textContent = sel.type === 'text' ? 'Cambiar texto' : sel.text ? 'Cambiar medida' : 'Poner medida';
+      if (editable) $('#pe-edit span').textContent = sel.type === 'text' ? 'Cambiar texto' : sel.text ? 'Cambiar descripción' : 'Agregar descripción';
       $('#pe-tip').textContent = sel || viewing() ? '' : TIPS[s.tool] || '';
     };
     const pick = (tool) => {

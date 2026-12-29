@@ -66,7 +66,12 @@ for (const desktop of [false, true]) {
     await page.click('.pe-rail [data-tool=dim]');
     await drag(page, [0.3, 0.2], [0.31, 0.8]);
     await page.waitForSelector('#dim-value');
-    await page.fill('#dim-value', '4.8');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'dim-value', 'lista para escribir');
+    if (!desktop) {
+      const box = await page.locator('.modal:has(#dim-value)').boundingBox();
+      assert.ok(box.y + box.height < vp.height * 0.55, 'el teclado no tapa los botones');
+    }
+    await page.fill('#dim-value', '4.8 m');
     await page.press('#dim-value', 'Enter');
     await page.waitForSelector('#dim-value', { state: 'detached' });
     await until(page, async () => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((m) => m.type === 'dim' && m.text === '4.8 m'));
@@ -78,15 +83,14 @@ for (const desktop of [false, true]) {
     assert.equal(drawn.heads, 2, 'punta en los dos extremos');
     assert.ok(drawn.turn < -80 && drawn.turn > -100, `el texto sigue a la flecha (${drawn.turn})`);
 
-    // Tocarla con «Medida» puesta la cambia, sin dibujar otra; la unidad se conserva
+    // Tocarla con «Medida» puesta la cambia, sin dibujar otra; admite cualquier texto (nº 276)
     await page.mouse.click(...await at(page, 0.305, 0.65));
     await page.waitForSelector('#dim-value');
-    assert.equal(await page.inputValue('#dim-value'), '4.8');
-    await page.fill('#dim-value', '480');
-    await page.click('.dim-units label:has([value=cm])');
+    assert.equal(await page.inputValue('#dim-value'), '4.8 m');
+    await page.fill('#dim-value', 'Tubería 2" a 480 cm del piso');
     await page.click('.modal [type=submit]');
     await page.waitForSelector('#dim-value', { state: 'detached' });
-    assert.deepEqual((await marks(page)).map((m) => m.text), ['480 cm']);
+    assert.deepEqual((await marks(page)).map((m) => m.text), ['Tubería 2" a 480 cm del piso']);
 
     // Mover: se arrastra sin mantener pulsado; el color elegido se le aplica
     await page.click('.pe-rail [data-tool=hand]');
@@ -246,3 +250,33 @@ for (const desktop of [false, true]) {
     await expectNoErrors(page, errors);
   });
 }
+
+test('fotos: una descripción larga va en varios renglones y no se sale de la foto (nº 276)', async () => {
+  const { page, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate((id) => { window.__pid = id; }, pid);
+  await openEditor(page);
+  await page.click('.pe-rail [data-tool=dim]');
+  const text = 'Distancia entre el tablero eléctrico y el ducto de extracción, falta colocar soporte y pintar <b>';
+  const spots = [[[0.05, 0.3], [0.05, 0.7]], [[0.25, 0.97], [0.6, 0.97]], [[0.3, 0.3], [0.6, 0.6]]];
+  for (const [i, [a, b]] of spots.entries()) {
+    await drag(page, a, b);
+    await page.waitForSelector('#dim-value');
+    await page.fill('#dim-value', text);
+    await page.press('#dim-value', 'Enter');
+    await page.waitForSelector('#dim-value', { state: 'detached' });
+    await page.waitForFunction((n) => document.querySelectorAll('.photo-editor .markups-saved text').length === n, i + 1);
+  }
+  const out = await page.evaluate(() => {
+    const s = document.querySelector('.photo-editor .photo-stage').getBoundingClientRect();
+    return [...document.querySelectorAll('.photo-editor .markups-saved text')].map((t) => {
+      const r = t.getBoundingClientRect();
+      return { lines: t.children.length, over: Math.max(s.left - r.left, r.right - s.right, s.top - r.top, r.bottom - s.bottom), words: [...t.children].map((x) => x.textContent).join(' ') };
+    });
+  });
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  assert.equal(out[0].words, text);
+  for (const o of out) assert.ok(o.lines > 1 && o.over < 4, JSON.stringify(out));
+  await expectNoErrors(page, errors);
+});

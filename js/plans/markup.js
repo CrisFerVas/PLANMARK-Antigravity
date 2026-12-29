@@ -145,17 +145,52 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   // ---------- Medida escrita por el usuario, para fotos (nº 274) ----------
-  /** Dónde va el texto de una medida: junto a la mitad de la flecha, girado con ella y siempre legible. */
+  /** Dónde va la descripción de una medida: junto a la mitad de la flecha, girada con ella, siempre legible y en los renglones que hagan falta para no salirse de la foto. */
   function dimLabel(m, [ax, ay], [bx, by], sw) {
     const fs = (m.fontSize || 0.02) * W;
     let deg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
     if (deg > 80) deg -= 180; // las verticales se leen de abajo arriba, como en un plano
     else if (deg <= -100) deg += 180;
-    const rad = (deg * Math.PI) / 180, off = sw / 2 + fs * 0.75;
-    const at = (side) => [(ax + bx) / 2 + Math.sin(rad) * off * side, (ay + by) / 2 - Math.cos(rad) * off * side];
-    const fits = ([x, y]) => x > fs * 0.6 && x < W - fs * 0.6 && y > fs * 0.6 && y < H - fs * 0.6;
-    const [x, y] = !fits(at(1)) && fits(at(-1)) ? at(-1) : at(1); // pegada al borde de la foto: al otro lado
-    return { x, y, deg, fs };
+    const rad = (deg * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad), lh = fs * 1.2;
+    const longest = Math.max(6, Math.min((m.text || '').length, Math.floor(Math.hypot(W, H) / (fs * 0.6))));
+    let best = null;
+    // Junto a la flecha, a un lado o al otro, con los renglones más largos que quepan; si no cabe de ninguna forma, lo que menos se salga y
+    // empujado hacia dentro de la foto
+    for (const side of [1, -1]) {
+      for (let max = longest; max >= 6; ) {
+        const lines = wrapWords(m.text || '', max);
+        const letters = Math.max(...lines.map((l) => l.length));
+        const off = (sw / 2 + fs * 0.75 + ((lines.length - 1) * lh) / 2) * side;
+        const x = (ax + bx) / 2 + sin * off, y = (ay + by) / 2 - cos * off;
+        const long = letters * fs * 0.3, thick = (lines.length * lh) / 2;
+        const ex = Math.abs(cos) * long + Math.abs(sin) * thick, ey = Math.abs(sin) * long + Math.abs(cos) * thick;
+        const over = Math.max(0, ex - x, x + ex - W) + Math.max(0, ey - y, y + ey - H);
+        if (!best || over < best.over - 0.01) best = { x, y, deg, fs, lh, lines, over, ex, ey };
+        if (!over) break;
+        max = Math.min(max, letters) - 1;
+      }
+      if (!best.over) break;
+    }
+    const inside = (c, e, size) => (2 * e > size ? size / 2 : Math.max(e, Math.min(size - e, c)));
+    return { ...best, x: inside(best.x, best.ex, W), y: inside(best.y, best.ey, H) };
+  }
+  /** Reparte un texto en renglones de como mucho `max` letras; una palabra más larga se parte. */
+  function wrapWords(text, max) {
+    const lines = [''];
+    for (let word of text.split(' ')) {
+      if (lines.at(-1) && lines.at(-1).length + 1 + word.length <= max) {
+        lines[lines.length - 1] += ` ${word}`;
+        continue;
+      }
+      if (lines.at(-1)) lines.push('');
+      while (word.length > max) {
+        lines[lines.length - 1] = word.slice(0, max);
+        word = word.slice(max);
+        lines.push('');
+      }
+      lines[lines.length - 1] = word;
+    }
+    return lines;
   }
   /** Flecha de doble punta con topes en los extremos y su medida. */
   function dimSVG(m, a, b, sw, color) {
@@ -168,8 +203,8 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     let out = `<path d="M${a[0] + ux * k} ${a[1] + uy * k} L${b[0] - ux * k} ${b[1] - uy * k}" stroke="${color}" stroke-width="${sw}"/>${head(a, 1)}${head(b, -1)}${stop(a)}${stop(b)}`;
     if (m.text) {
       const t = dimLabel(m, a, b, sw);
-      out += `<text x="${t.x}" y="${t.y}" dy="0.35em" transform="rotate(${t.deg} ${t.x} ${t.y})" font-size="${t.fs}" text-anchor="middle" fill="${color}" font-family="system-ui, sans-serif" font-weight="700"
-        stroke="${['#ffffff', '#facc15'].includes(m.color) ? '#111827' : '#ffffff'}" stroke-width="${t.fs * 0.18}" paint-order="stroke" stroke-linejoin="round">${esc(m.text)}</text>`;
+      out += `<text transform="rotate(${t.deg} ${t.x} ${t.y})" font-size="${t.fs}" text-anchor="middle" fill="${color}" font-family="system-ui, sans-serif" font-weight="700"
+        stroke="${['#ffffff', '#facc15'].includes(m.color) ? '#111827' : '#ffffff'}" stroke-width="${t.fs * 0.18}" paint-order="stroke" stroke-linejoin="round">${t.lines.map((line, i) => `<tspan x="${t.x}" y="${t.y + (i - (t.lines.length - 1) / 2) * t.lh}" dy="0.35em">${esc(line)}</tspan>`).join('')}</text>`;
     }
     return out;
   }
@@ -439,9 +474,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       if (Math.hypot((x1 - x0) * W, (y1 - y0) * H) * getScale() < (d.type === 'dim' ? 12 : 4)) return; // gesto demasiado corto
     }
     if (d.type === 'calibrate') return onCalibrate(d.points);
-    const doc = await persist(d);
-    record({ op: 'add', doc });
-    if (d.type === 'dim') askDim(doc, true);
+    const saved = persist(d).then((doc) => {
+      record({ op: 'add', doc });
+      return doc;
+    });
+    if (d.type === 'dim') askDim(saved, true); // sin esperar a que se guarde: el teclado del teléfono solo sale dentro del gesto (nº 276)
+    await saved;
   }
   function cancel() {
     // Línea múltiple a medias (p. ej. al poner el segundo dedo para hacer zoom): solo se quita el tramo en curso
@@ -549,22 +587,22 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     await db.put('markups', m);
     if (sel) onSelect(sel);
   }
-  const DIM_UNITS = [['m', ' m'], ['cm', ' cm'], ['mm', ' mm'], ['pulg', '"']];
-  /** Pide cuánto mide lo señalado (nº 274): lo escribe el usuario, no se calcula. Vacío = solo la flecha. */
+  /** Pide la descripción de una medida: texto libre del usuario (nº 276), no se calcula. Vacío = solo la flecha. `m`: la medida o la promesa de guardarla. */
   function askDim(m, fresh = false) {
-    const was = DIM_UNITS.find(([, u]) => m.text?.endsWith(u) && (u !== ' m' || !/ [cm]m$/.test(m.text)));
-    const value = was ? m.text.slice(0, -was[1].length) : m.text || '';
-    const unit = was?.[0] || settings.unit || 'm';
     modal({
-      title: '¿Cuánto mide?',
-      body: `<label class="field"><span>Medida</span><input class="input" id="dim-value" name="value" inputmode="decimal" autocomplete="off" maxlength="20" value="${esc(value)}" placeholder="Ej. 4.80" /></label>
-        <div class="dim-units" role="radiogroup" aria-label="Unidad">${DIM_UNITS.map(([id]) => `<label><input type="radio" name="unit" value="${id}" ${id === unit ? 'checked' : ''} /><span>${id}</span></label>`).join('')}</div>`,
-      onSubmit: async (v) => {
-        const n = v.value.trim();
-        settings.unit = v.unit;
-        saveSettings();
-        await setTextOf(m, n ? n + DIM_UNITS.find(([id]) => id === v.unit)[1] : '', fresh);
+      title: m.text ? 'Cambiar descripción' : 'Agregar descripción',
+      body: `<textarea id="dim-value" name="value" rows="2" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Descripción" placeholder="Ej. 4.80 m">${esc(m.text || '')}</textarea>`,
+      submitLabel: 'Confirmar',
+      onOpen: (wrap) => {
+        const field = wrap.querySelector('#dim-value');
+        field.focus();
+        field.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault();
+          field.form.requestSubmit();
+        });
       },
+      onSubmit: async (v) => setTextOf(await m, v.value.trim().replace(/\s+/g, ' '), fresh),
     });
   }
   /** Vuelve a escribir un texto o una medida. */
@@ -613,7 +651,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       const t = dimLabel(m, px(m.points[0]), px(m.points.at(-1)), m.width * W);
       const rad = (-t.deg * Math.PI) / 180, dx = x - t.x, dy = y - t.y;
       const along = dx * Math.cos(rad) - dy * Math.sin(rad), across = dx * Math.sin(rad) + dy * Math.cos(rad);
-      if (Math.abs(along) <= m.text.length * t.fs * 0.3 + tol && Math.abs(across) <= t.fs * 0.6 + tol) return true;
+      if (Math.abs(along) <= Math.max(...t.lines.map((l) => l.length)) * t.fs * 0.3 + tol && Math.abs(across) <= (t.lines.length * t.lh) / 2 + tol) return true;
     }
     if (!visibleAt(m, x, y, tol)) return false; // zona recortada
     const o = outline(m);
