@@ -3026,6 +3026,7 @@ body { overflow-wrap: break-word; }
 .pe-tip:empty, .photo-editor.touched .pe-tip { display: none; }
 @media not all and (orientation: landscape) and (max-height: 540px) {
   .pe-rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; max-height: none; }
+  .pe-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .pe-rail { max-width: calc(100% - 16px); }

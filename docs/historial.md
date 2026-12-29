@@ -2717,3 +2717,7 @@ en el mismo commit que el cambio.
     - **Compartir** envía la foto con lo dibujado (Web Share con JPEG); si el navegador no comparte, la descarga.
     - Las fotos guardan su herramienta aparte (`obraplan.photoMarkup`): si no, la «Medida» de las fotos quedaría puesta en los planos, que no la tienen.
     - Pruebas: `photoeditor.test.mjs` (3).
+
+275. **Barra de la foto plegada = solo mirar (v281)**. Al plegar las herramientas seguía puesta la última (la medida) y el dedo dibujaba. Ahora, plegada, no hay herramienta: se suelta lo seleccionado, se quita la ayuda, un dedo mueve la foto,
+    dos la amplían (y al levantar uno, el otro la sigue moviendo) y el doble toque amplía o la muestra entera. Al desplegarla vuelve la herramienta que había, nunca la papelera. La flecha del botón apunta hacia arriba cuando está plegada. Prueba en
+    `photoeditor.test.mjs` (teléfono y PC).

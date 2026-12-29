@@ -175,3 +175,74 @@ test('fotos: la barra de herramientas cabe en teléfonos pequeños y en horizont
   assert.equal(await page.locator('#pe-area').getAttribute('data-tool'), 'pen');
   await expectNoErrors(page, errors);
 });
+
+for (const desktop of [false, true]) {
+  test(`fotos: con la barra plegada no se anota, se mueve y amplía la foto (nº 275, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const phone = await newPhone(browser, { desktop });
+    const { page, errors } = phone;
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate((id) => { window.__pid = id; }, pid);
+    await openEditor(page);
+    const count = async () => (await marks(page)).length;
+    await page.click('.pe-rail [data-tool=dim]');
+    await drag(page, [0.3, 0.3], [0.3, 0.7]);
+    await page.waitForSelector('#dim-value');
+    await page.press('#dim-value', 'Enter');
+    await page.waitForSelector('#dim-value', { state: 'detached' });
+    assert.equal(await count(), 1);
+    const before = await marks(page);
+
+    await page.click('#pe-toggle');
+    assert.equal(await page.locator('#pe-tip').isVisible(), false, 'sin la ayuda de la medida');
+    // Ni dibujar, ni volver a pedir la medida al tocarla, ni seleccionarla al mantener pulsado
+    await drag(page, [0.5, 0.3], [0.7, 0.6]);
+    await page.mouse.move(...await at(page, 0.3, 0.6));
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    assert.equal(await page.locator('#dim-value').count(), 0);
+    assert.equal(await page.locator('.photo-editor .markups-sel > *').count(), 0);
+    // Doble toque: amplía; después se arrastra la foto y otro doble toque la muestra entera
+    await page.waitForTimeout(400);
+    const p = await at(page, 0.5, 0.5);
+    await page.mouse.dblclick(...p);
+    await page.waitForFunction(() => document.querySelector('.photo-editor').classList.contains('zoomed'));
+    const a = await page.locator('.photo-editor .photo-stage').boundingBox();
+    await page.mouse.move(...p);
+    await page.mouse.down();
+    await page.mouse.move(p[0] - 60, p[1], { steps: 6 });
+    await page.mouse.up();
+    const b = await page.locator('.photo-editor .photo-stage').boundingBox();
+    assert.ok(Math.abs(b.x - (a.x - 60)) < 3, `la foto sigue al dedo ${a.x} → ${b.x}`);
+    await page.waitForTimeout(400);
+    await page.mouse.dblclick(...p);
+    await page.waitForFunction(() => !document.querySelector('.photo-editor').classList.contains('zoomed'));
+    if (!desktop) {
+      // Pellizco: al levantar un dedo, el otro sigue moviendo la foto
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+      const [x, y] = p;
+      await touch('touchStart', [x - 30, y]);
+      await touch('touchStart', [x - 30, y], [x + 30, y]);
+      for (let i = 1; i <= 6; i++) await touch('touchMove', [x - 30 - i * 10, y], [x + 30 + i * 10, y]);
+      await touch('touchEnd', [x - 90, y]);
+      const c = await page.locator('.photo-editor .photo-stage').boundingBox();
+      // (en CDP, «touchEnd» levanta el punto que se le da: queda el dedo 1)
+      for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 90 - i * 8, y, id: 1 }] });
+      await touch('touchEnd');
+      const d = await page.locator('.photo-editor .photo-stage').boundingBox();
+      assert.ok(Math.abs(d.x - c.x + 40) < 3, `sigue con un dedo ${c.x} → ${d.x}`);
+      await page.click('#pe-zfit');
+    }
+    assert.deepEqual(await marks(page), before, 'nada cambió');
+
+    // Al desplegarla vuelve la herramienta que había
+    await page.click('#pe-toggle');
+    assert.equal(await page.locator('#pe-area').getAttribute('data-tool'), 'dim');
+    await drag(page, [0.6, 0.3], [0.6, 0.7]);
+    await page.waitForSelector('#dim-value');
+    assert.equal(await count(), 2);
+    await expectNoErrors(page, errors);
+  });
+}

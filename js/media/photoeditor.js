@@ -95,6 +95,8 @@ export function openPhotoAnnotator(ctx, fileId) {
     const rail = $('#pe-tools');
     const last = Object.fromEntries(Object.entries(GROUPS).map(([g, tools]) => [g, tools[0]]));
     const closeFlyouts = () => rail.querySelectorAll('.rail-group.open').forEach((g) => g.classList.remove('open'));
+    /** Con la barra plegada no hay herramienta (nº 275): los dedos solo mueven y amplían la foto. */
+    const viewing = () => rail.classList.contains('collapsed');
     const sync = () => {
       const s = layer.settings;
       const sel = layer.selected();
@@ -112,11 +114,11 @@ export function openPhotoAnnotator(ctx, fileId) {
       $('#pe-del').classList.toggle('active', s.tool === 'eraser');
       $('#pe-undo').disabled = !layer.canUndo();
       $('#pe-redo').disabled = !layer.canRedo();
-      area.dataset.tool = s.tool;
+      area.dataset.tool = viewing() ? 'hand' : s.tool;
       const editable = ['dim', 'text'].includes(sel?.type);
       $('#pe-edit').classList.toggle('hidden', !editable);
       if (editable) $('#pe-edit span').textContent = sel.type === 'text' ? 'Cambiar texto' : sel.text ? 'Cambiar medida' : 'Poner medida';
-      $('#pe-tip').textContent = sel ? '' : TIPS[s.tool] || '';
+      $('#pe-tip').textContent = sel || viewing() ? '' : TIPS[s.tool] || '';
     };
     const pick = (tool) => {
       layer.deselect();
@@ -165,7 +167,12 @@ export function openPhotoAnnotator(ctx, fileId) {
     onTap($('#pe-edit'), () => layer.selected() && layer.editText(layer.selected()));
     onTap($('#pe-toggle'), () => {
       closeFlyouts();
-      $('#pe-toggle').setAttribute('aria-expanded', String(!rail.classList.toggle('collapsed')));
+      const open = !rail.classList.toggle('collapsed');
+      $('#pe-toggle').setAttribute('aria-expanded', String(open));
+      $('#pe-toggle').title = open ? 'Plegar la barra y mover la foto' : 'Volver a anotar';
+      layer.deselect();
+      if (layer.settings.tool === 'eraser') layer.setTool(before); // al desplegarla, que un toque no borre
+      sync();
     });
     view.onZoom((z) => {
       $('#pe-zfit').textContent = `${Math.round(z * 100)}%`;
@@ -233,6 +240,7 @@ export function openPhotoAnnotator(ctx, fileId) {
     const pts = new Map();
     let g = null;
     let timer = null;
+    let lastTap = { t: -Infinity, x: 0, y: 0 };
     // Lupa al dibujar con el dedo
     const loupe = createLoupe({ img: area.querySelector('.photo-stage-img'), svg: area.querySelector('svg.markups'), W: view.width, H: view.height, bounds: () => area.getBoundingClientRect() });
     let loupeOn = false;
@@ -269,6 +277,10 @@ export function openPhotoAnnotator(ctx, fileId) {
       if (g || pts.size > 2) return; // tercer dedo, o restos de un pellizco
       const p = view.toPhoto(e.clientX, e.clientY);
       const start = { x: e.clientX, y: e.clientY };
+      if (viewing()) {
+        g = { type: 'pan', start, x: e.clientX, y: e.clientY };
+        return;
+      }
       if (layer.selected()) {
         const part = layer.pickSelection(p);
         if (part) {
@@ -341,11 +353,21 @@ export function openPhotoAnnotator(ctx, fileId) {
       const cur = g;
       if (cur && (cur.type === 'pinch' || cur.type === 'ignore')) {
         // Tras un pellizco no se dibuja con el dedo que queda hasta levantarlos todos
-        g = pts.size ? { type: 'ignore' } : null;
+        const [rest] = pts.values();
+        // …pero sin herramienta sí sigue moviendo la foto
+        g = !rest ? null : viewing() && pts.size === 1 ? { type: 'pan', start: rest, x: rest.x, y: rest.y, moved: true } : { type: 'ignore' };
         return;
       }
       g = null;
       if (!cur) return;
+      if (cur.type === 'pan' && viewing() && !cur.moved && e.type !== 'pointercancel') {
+        // Doble toque, como en el visor: ampliar ahí o volver a la foto entera
+        const now = performance.now();
+        const twice = now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+        if (twice && view.zoom > 1.001) view.resetZoom();
+        else if (twice) view.zoomAt(2.5, e.clientX, e.clientY);
+        lastTap = { t: twice ? -Infinity : now, x: e.clientX, y: e.clientY };
+      }
       if (cur.type === 'edit') await layer.endEdit();
       else if (cur.type === 'draw') {
         // Con «Medida», un toque sobre una ya puesta sirve para cambiarla
