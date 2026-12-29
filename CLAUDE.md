@@ -237,7 +237,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   app de Play Store en su teléfono, y `serverOpen()`.
 - **Prueba con amigos (28/12/2026)**: por ahora el usuario **solo** quiere alquilar el servidor para probar con unos amigos: DigitalOcean + dirección gratuita de DuckDNS, sin correo, dominio ni Play Store
   (`docs/publicar.md` › «Solo para probar con unos amigos»). No insistir con el nombre ni la tienda hasta que lo pida.
-- **Rediseño con foto y vidrio (nº 271-272)**: lo pidió, lo probó un momento y no le gustó: **no volver a proponerlo**. En sus datos pueden quedar `project.coverId` y «Portada.jpg»: se ignoran.
+- **Rediseño con foto y vidrio (nº 271-272)**: lo probó y no le gustó: no volver a proponer la foto de portada ni el inicio y el Panel reordenados. **Sí le gustaron la escala tipográfica y el vidrio en capas**: se le enseñó una muestra (29/12/2026)
+  sobre el diseño actual, sin aplicar nada; esperar su visto bueno. En sus datos pueden quedar `project.coverId` y «Portada.jpg»: se ignoran.
 - **Menú del proyecto (nº 270)**: por grupos (`NAV_GROUPS` en `app.js`), azul marino (`--side*`). La sección de miembros se llama **Personas**, no «Equipo». Se aplicó la propuesta B sin que el usuario dijera cuál: si prefiere la clara, basta cambiar `--side*`.
 - **Auditorías (nº 255 y 266)**: hechas y corregidas. Falta que el usuario haga las 8 comprobaciones del último informe en su teléfono.
 - **Planes (nº 254)**: presentación editable en https://claude.ai/artifact/95veBwz8denomi6XBHVg75 (privada, sin costos internos). Personal, Obra, Equipo y Empresa, en `docs/planes.md`. Nombres aprobados; precios por confirmar; nada aplicado en la app.
@@ -355,7 +356,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 
 ## Preferencias del usuario
 - Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome; Samsung) y también en PC.
-- Quiere una interfaz **sobria** pero con carácter, que no parezca «hecha por IA»: los colores del icono (azules, amarillo, celeste). Sin transparencias ni efectos (nº 225-228); probó la foto y el vidrio (nº 271) y los descartó. Quiere ver una propuesta con imágenes y dar el visto bueno **antes** de cambios grandes de diseño.
+- Quiere una interfaz **sobria** pero con carácter, que no parezca «hecha por IA»: los colores del icono (azules, amarillo, celeste). Sin transparencias ni efectos (nº 225-228); probó el rediseño del nº 271 y lo descartó, salvo la escala tipográfica y el vidrio en capas. Quiere ver una propuesta con imágenes y dar el visto bueno **antes** de cambios grandes de diseño.
 - Le importa mucho la **calidad de los planos** al hacer zoom (planos de climatización A0/A1).
 - Su plano de prueba es `E-01 VENTILACIÓN VESTÍBULO` (PDF 1414×1000 mm); **no está en el repo**.
 - Está en **Perú** (UTC−5): si pide algo «a tal hora», es hora de Perú (`America/Lima`).
