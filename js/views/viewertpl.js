@@ -80,6 +80,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
             <span class="run-swatch" id="run-swatch"></span>
             <div class="run-text"><b id="run-title"></b><span id="run-info" aria-live="polite"></span>
               <button type="button" class="run-scale hidden" id="run-scale">Sin escala · Ponerla</button></div>
+            <button type="button" class="btn btn-sm hidden" id="run-meters" title="Escribir la distancia"><span></span>${icon('pencil', 14)}</button>
             <button type="button" class="icon-btn" id="run-undo" title="Deshacer (Retroceso)" aria-label="Deshacer">${icon('undo')}</button>
             <button type="button" class="btn btn-primary btn-sm" id="run-finish">Terminar</button>
             <button type="button" class="icon-btn" id="run-close" title="Salir (Esc)" aria-label="Salir del metrado">${icon('close', 18)}</button>

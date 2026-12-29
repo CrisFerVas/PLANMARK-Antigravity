@@ -275,7 +275,6 @@ test('fotos: una descripción larga va en varios renglones y no se sale de la fo
       return { lines: t.children.length, over: Math.max(s.left - r.left, r.right - s.right, s.top - r.top, r.bottom - s.bottom), words: [...t.children].map((x) => x.textContent).join(' ') };
     });
   });
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   assert.equal(out[0].words, text);
   for (const o of out) assert.ok(o.lines > 1 && o.over < 4, JSON.stringify(out));
   await expectNoErrors(page, errors);

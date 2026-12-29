@@ -2725,3 +2725,7 @@ en el mismo commit que el cambio.
 276. **Descripción libre en la medida de una foto (v282)**. El usuario no quería «¿Cuánto mide?» con unidades, sino como Fieldwire: «Agregar descripción», un campo libre y Cancelar/Confirmar (`askDim`; `DIM_UNITS` quitado; las medidas ya puestas se conservan).
     La ventana se abre y enfoca el campo dentro del gesto, sin esperar a guardar la flecha (en su captura el teclado no había salido; en Chromium sin interfaz no se puede comprobar), y va arriba en pantallas táctiles. Los textos largos se reparten en renglones
     y no se salen de la foto (`dimLabel`, `wrapWords`). Prueba en `photoeditor.test.mjs`.
+
+277. **Cambiar la distancia de un recorrido de metrado (v283)**. Un recorrido guardado no se podía corregir: había que borrarlo y trazarlo otra vez. Al tocarlo, «Editar distancia» (modo `runedit`): se arrastran sus puntos, con los metros en directo
+    y lupa, o se toca el botón de los metros y se escribe la distancia (se mueve el extremo relleno, el último tocado, en la dirección de su tramo; si se saldría del plano, avisa). Lo pintado se queda en su sitio: al alargar por un extremo lo
+    nuevo queda pendiente y al acortar se recorta; en un punto intermedio se conserva la proporción (`remapDone`). Con deshacer. Prueba en `metrados.test.mjs` (teléfono y PC).

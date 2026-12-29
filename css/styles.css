@@ -2770,6 +2770,7 @@ svg.runs .run-painting { opacity: .75; }
 svg.runs .run-unpaint { stroke: #ef4444; stroke-width: calc(var(--px, 1) * 13px); opacity: .6; stroke-dasharray: calc(var(--px, 1) * 10px) calc(var(--px, 1) * 6px); }
 svg.runs .run-end { fill: var(--rc); r: calc(var(--px, 1) * 4px); }
 svg.runs .run-vertex { fill: #fff; stroke: var(--rc); stroke-width: calc(var(--px, 1) * 2.5px); r: calc(var(--px, 1) * 5px); }
+svg.runs .run-handle { r: calc(var(--px, 1) * 8px); }
 svg.runs .run-vertex.first { r: calc(var(--px, 1) * 7px); fill: var(--rc); }
 .viewer-canvas.mode-run, .viewer-canvas.mode-runpaint { cursor: crosshair; }
 .run-dot { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--rc); }

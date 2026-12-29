@@ -301,3 +301,93 @@ test('metrados: en horizontal el menú cabe aunque haya muchas partidas (nº 234
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+for (const desktop of [false, true]) {
+  test(`metrados (${desktop ? 'PC' : 'teléfono'}): cambiar la distancia arrastrando un punto o escribiéndola (nº 277)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    const cdp = desktop ? null : await context.newCDPSession(page);
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlan(page, pid);
+    await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      await db.put('quantities', { id: 'q1', projectId: p, name: 'Ducto de extracción principal', color: '#2563eb', unit: 'm', createdAt: 1 });
+      await db.put('markups', { id: 'r1', projectId: p, sheetId: 'mt-1', type: 'run', itemId: 'q1', points: [[0.2, 0.5], [0.6, 0.5]], done: [{ a: 0, b: 0.5, at: 1, by: 'Yo' }], createdAt: 1, updatedAt: 1 });
+    }, pid);
+    /** Metros de cada punto y metros pintados. */
+    const state = async () => {
+      const [r] = await runsOf(page, pid);
+      const len = (r.points.at(-1)[0] - r.points[0][0]) * 100;
+      return { x: r.points.map((p) => Math.round(p[0] * 1000) / 10), done: Math.round(metersDone(r) * len * 10) / 10 };
+    };
+    const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≈ ${b}`);
+    await openPlan(page, pid, 'mt-1');
+    await tapAt(page, desktop, 0.3);
+    await page.click('.modal [data-act="edit"]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.waitForSelector('#run-meters:not(.hidden)');
+    assert.equal(await page.locator('#run-meters').innerText(), '40,00 m');
+    assert.equal(await page.locator('.run-handle').count(), 2);
+    const vp = page.viewportSize(), bar = await page.locator('#run-bar').boundingBox();
+    assert.ok(bar.x >= 0 && bar.x + bar.width <= vp.width);
+    for (const id of ['run-meters', 'run-undo', 'run-finish']) {
+      const b = await page.locator(`#${id}`).boundingBox();
+      assert.ok(b.x >= bar.x && b.x + b.width <= bar.x + bar.width, `${id} cabe en la barra`);
+    }
+    assert.ok((await page.locator('#run-title').boundingBox()).width > 50, 'se lee la partida');
+
+    // Alargar por el final: lo pintado (20 m) se queda como estaba
+    await drag(page, desktop, cdp, 0.6, 0.8);
+    await until(page, async (p) => (await (await import('/js/plans/runs.js')).runDocs(p))[0].points[1][0] > 0.7, pid);
+    let s = await state();
+    near(s.x[1], 80, 1, 'final');
+    near(s.done, 20, 0.3, 'pintado');
+    // Alargar por el principio: tampoco cambia
+    await drag(page, desktop, cdp, 0.2, 0.1);
+    await until(page, async (p) => (await (await import('/js/plans/runs.js')).runDocs(p))[0].points[0][0] < 0.15, pid);
+    near((await state()).done, 20, 0.3, 'pintado');
+    // Escribir los metros: se mueve el extremo tocado el último (el primero)
+    const type = async (v) => {
+      await page.click('#run-meters');
+      await page.waitForSelector('#run-length');
+      await page.fill('#run-length', v);
+      await page.press('#run-length', 'Enter');
+    };
+    const end = (await state()).x[1];
+    await type('62,5');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, async () => document.querySelector('#run-meters').textContent === '62,50 m');
+    s = await state();
+    assert.equal(s.x[1], end);
+    near(s.x[0], end - 62.5, 0.1, 'principio');
+    // Fuera del plano o sin sentido: avisa y no cambia
+    await type('500');
+    await page.waitForSelector('#run-length.invalid');
+    await page.fill('#run-length', 'abc');
+    await page.waitForTimeout(550);
+    await page.press('#run-length', 'Enter');
+    await page.waitForTimeout(100);
+    assert.ok(await page.locator('#run-length').isVisible());
+    await page.click('.modal [data-close]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    assert.deepEqual(await state(), s);
+    // Acortar por debajo de lo pintado lo recorta; deshacer lo devuelve todo
+    await type('10');
+    await until(page, async () => document.querySelector('#run-meters').textContent === '10,00 m');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    for (let i = 0; i < 4; i++) {
+      if (desktop) await page.keyboard.press('Backspace');
+      else await page.click('#run-undo');
+      await page.waitForTimeout(120);
+    }
+    assert.deepEqual(await state(), { x: [20, 60], done: 20 });
+    assert.equal(await page.locator('#run-meters').innerText(), '40,00 m');
+    assert.ok(await page.locator('#run-undo').isDisabled());
+    await page.click('#run-finish');
+    await page.waitForSelector('#run-bar.hidden', { state: 'attached' });
+    assert.equal(await page.locator('.run-handle').count(), 0);
+    assert.equal(await page.locator('svg.runs .runs-saved .run').count(), 1);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -152,6 +152,28 @@ function removeDone(done = [], a, b) {
     return [{ ...d, b: Math.max(d.a, a) }, { ...d, a: Math.min(d.b, b) }].filter((x) => x.b - x.a > EPS);
   });
 }
+/**
+ * Avance tras mover el punto `i` de un recorrido (nº 277): lo pintado se queda en su sitio. En el tramo de un extremo se conservan sus metros
+ * (al alargar, lo nuevo queda pendiente; al acortar, se recorta); en los tramos de un punto intermedio, su proporción.
+ */
+function remapDone(done, from, to, i) {
+  const c0 = cumul(from), c1 = cumul(to);
+  const L0 = c0.at(-1), L1 = c1.at(-1);
+  if (!L0 || !L1) return [];
+  const last = from.length - 1;
+  const map = (s) => {
+    const len = s * L0;
+    let g = 0;
+    while (g < last - 1 && c0[g + 1] < len) g++;
+    const l0 = c0[g + 1] - c0[g], l1 = c1[g + 1] - c1[g];
+    const u = len - c0[g];
+    let v = l0 ? (u / l0) * l1 : 0;
+    if (i === 0 && g === 0) v = Math.max(0, l1 - (l0 - u));
+    else if (i === last && g === last - 1) v = Math.min(u, l1);
+    return Math.min(1, (c1[g] + v) / L1);
+  };
+  return done.map((d) => ({ ...d, a: round(map(d.a)), b: round(map(d.b)) })).filter((d) => d.b - d.a > EPS);
+}
 const round = (v) => Math.round(v * 1e6) / 1e6;
 
 // ---------- Capa del visor ----------
@@ -180,6 +202,7 @@ export function mountRunLayer({ ctx, sheet, stage }) {
     savedG.innerHTML = runs.map((r) => {
       const color = itemOf(r.itemId)?.color || '#64748b';
       const done = (r.done || []).map((d) => line(slicePx(r.points, W, H, d.a, d.b), 'run-done')).join('');
+      if (edit?.id === r.id) return ''; // se dibuja aparte, con sus puntos
       const [sx, sy] = [r.points[0][0] * W, r.points[0][1] * H];
       const [ex, ey] = [r.points.at(-1)[0] * W, r.points.at(-1)[1] * H];
       return `<g class="run" data-run="${r.id}" style="--rc:${color}">${line(toPx(r.points, W, H), 'run-plan')}${done}<circle class="run-end" cx="${sx}" cy="${sy}"/><circle class="run-end" cx="${ex}" cy="${ey}"/></g>`;
@@ -218,6 +241,26 @@ export function mountRunLayer({ ctx, sheet, stage }) {
     const { run, min, max, remove } = paint;
     draftG.innerHTML = max - min > EPS ? `<g class="run" style="--rc:${itemOf(run.itemId)?.color || '#64748b'}">${line(slicePx(run.points, W, H, min, max), remove ? 'run-unpaint' : 'run-done run-painting')}</g>` : '';
   };
+
+  // ---- Cambiar la distancia de un recorrido (nº 277): arrastrar sus puntos o escribir los metros ----
+  let edit = null; // { id, end, points, done, drag: { i, dx, dy, from } | null }
+  const drawEdit = () => {
+    if (!edit) return void (draftG.innerHTML = '');
+    const pts = toPx(edit.points, W, H);
+    const done = edit.done.map((d) => line(slicePx(edit.points, W, H, d.a, d.b), 'run-done')).join('');
+    const color = itemOf(runs.find((r) => r.id === edit.id)?.itemId)?.color || '#64748b';
+    draftG.innerHTML = `<g class="run run-editing" style="--rc:${color}">${line(pts, 'run-plan')}${done}${pts.map(([x, y], i) => `<circle class="run-vertex run-handle${i === edit.end ? ' first' : ''}" cx="${x}" cy="${y}"/>`).join('')}</g>`;
+  };
+  /** Guarda lo editado y devuelve cómo estaba, para deshacerlo. */
+  async function commitEdit() {
+    const run = runs.find((r) => r.id === edit?.id);
+    if (!run) return null;
+    const before = { points: run.points, done: run.done || [] };
+    const after = { points: edit.points.map(([x, y]) => [round(x), round(y)]), done: edit.done };
+    if (JSON.stringify(before.points) === JSON.stringify(after.points)) return null;
+    await saveRun(run, after);
+    return { run, before };
+  }
   async function saveRun(run, patch) {
     Object.assign(run, patch, { updatedAt: Date.now(), editedBy: userName() });
     await db.put('markups', run);
@@ -329,7 +372,83 @@ export function mountRunLayer({ ctx, sheet, stage }) {
       return { run: pt.run, before, after: done };
     },
     async restore(change) {
-      await saveRun(change.run, { done: change.before });
+      const run = runs.find((r) => r.id === change.run.id);
+      if (run) await saveRun(run, Array.isArray(change.before) ? { done: change.before } : change.before);
+      if (run && edit?.id === run.id) this.startEdit(run, edit.end === 0);
+    },
+    // Distancia
+    startEdit(run, first = false) {
+      edit = { id: run.id, end: first ? 0 : run.points.length - 1, points: run.points, done: run.done || [], drag: null };
+      render();
+      drawEdit();
+    },
+    endEdit() {
+      if (!edit) return;
+      edit = null;
+      render();
+      drawEdit();
+    },
+    editing: () => runs.find((r) => r.id === edit?.id) || null,
+    editLengthPx: () => (edit ? lengthPx(edit.points, W, H) : 0),
+    /** Coge el punto más cercano a menos de 30 px de pantalla (se mueve con el dedo, sin saltar hasta él). */
+    editDown(p, scale) {
+      if (!edit) return false;
+      const near = edit.points.map(([x, y], i) => ({ i, d: Math.hypot((x - p.x) * W, (y - p.y) * H) * scale })).sort((a, b) => a.d - b.d)[0];
+      if (near.d > 30) return false;
+      const [x, y] = edit.points[near.i];
+      edit.drag = { i: near.i, dx: x - p.x, dy: y - p.y, from: { points: edit.points, done: edit.done, end: edit.end } };
+      if (near.i === 0 || near.i === edit.points.length - 1) edit.end = near.i;
+      drawEdit();
+      return true;
+    },
+    editMove(p) {
+      const d = edit?.drag;
+      if (!d) return;
+      edit.points = d.from.points.map((q, i) => (i === d.i ? clamp({ x: p.x + d.dx, y: p.y + d.dy }) : q));
+      edit.done = remapDone(d.from.done, toPx(d.from.points, W, H), toPx(edit.points, W, H), d.i);
+      drawEdit();
+    },
+    editCancel() {
+      if (edit?.drag) Object.assign(edit, edit.drag.from, { drag: null });
+      drawEdit();
+    },
+    async editUp(scale) {
+      const d = edit?.drag;
+      if (!d) return null;
+      const [x0, y0] = d.from.points[d.i], [x1, y1] = edit.points[d.i];
+      // Un toque sin arrastrar, o dejar el recorrido sin longitud, no cambia nada (el extremo tocado sí queda elegido)
+      if (Math.hypot((x1 - x0) * W, (y1 - y0) * H) * scale < 3 || lengthPx(edit.points, W, H) * scale < 4) {
+        Object.assign(edit, d.from, { end: edit.end, drag: null });
+        drawEdit();
+        return null;
+      }
+      edit.drag = null;
+      return commitEdit();
+    },
+    /** Deja el recorrido en `target` px moviendo el extremo elegido en la dirección de su último tramo. `false` si se saldría del plano. */
+    async editLength(target) {
+      if (!edit || !(target > 0)) return false;
+      const flip = edit.end === 0;
+      const turn = (pts, done) => (flip ? [[...pts].reverse(), done.map((d) => ({ ...d, a: round(1 - d.b), b: round(1 - d.a) }))] : [pts, done]);
+      const [points, done] = turn(edit.points, edit.done);
+      const L = lengthPx(points, W, H);
+      let next;
+      if (target <= L) next = slicePx(points, W, H, 0, target / L).map(([x, y]) => [x / W, y / H]);
+      else {
+        const pts = toPx(points, W, H);
+        let i = pts.length - 2;
+        while (i > 0 && pts[i][0] === pts.at(-1)[0] && pts[i][1] === pts.at(-1)[1]) i--;
+        const [ax, ay] = pts[i], [bx, by] = pts.at(-1);
+        const k = (target - L) / (Math.hypot(bx - ax, by - ay) || 1);
+        const [x, y] = [(bx + (bx - ax) * k) / W, (by + (by - ay) * k) / H];
+        if (x < 0 || x > 1 || y < 0 || y > 1) return false;
+        next = [...points.slice(0, -1), [x, y]];
+      }
+      const kept = done.map((d) => ({ ...d, a: round(Math.min(1, (d.a * L) / target)), b: round(Math.min(1, (d.b * L) / target)) })).filter((d) => d.b - d.a > EPS);
+      [edit.points, edit.done] = turn(next, kept);
+      edit.end = flip ? 0 : next.length - 1;
+      drawEdit();
+      return commitEdit();
     },
     saveRun,
     async remove(run) {

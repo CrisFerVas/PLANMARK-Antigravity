@@ -1,5 +1,5 @@
 // Metrados en el visor de planos (nº 201): trazar recorridos de una partida y pintar (o quitar) su avance con el dedo o el
-// ratón. Modos del visor: `run` (trazar), `runpaint` (pintar avance) y `rununpaint` (quitar avance). La capa y los datos
+// ratón. Modos del visor: `run` (trazar), `runpaint` (pintar avance), `rununpaint` (quitar avance) y `runedit` (cambiar su distancia, nº 277). La capa y los datos
 // están en runs.js; aquí van la barra inferior, el menú de la barra lateral, los gestos y el menú de un recorrido.
 
 import { esc, modal, toast, listenWhile } from '../core/ui.js';
@@ -9,7 +9,7 @@ import { logError } from '../core/errors.js';
 import { openTutorial, tutorialSeen } from '../core/tutorials.js';
 import { mountRunLayer, doneFraction, runItems, partidaDialog, lengthPx, addDone } from './runs.js';
 
-export const RUN_MODES = ['run', 'runpaint', 'rununpaint'];
+export const RUN_MODES = ['run', 'runpaint', 'rununpaint', 'runedit'];
 const fmtM = (m) => `${m.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
 
 /** ¿Se ven los metrados en los planos en este dispositivo? */
@@ -57,9 +57,10 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
   const ready = layer.load().then(syncChip).catch(logError('Metrados: cargar'));
 
   // ---- Barra inferior del modo ----
-  const undo = []; // { kind: 'run', run } | { kind: 'paint', change }
+  const undo = []; // { kind: 'run', run } | { kind: 'paint' | 'edit', change }
   const k = () => (calibration()?.metersPerWidth || 0) / W || null; // metros por píxel (null sin escala)
   const runMeters = (run) => (k() ? lengthPx(run.points, W, H) * k() : null);
+  const kindOf = (mode) => ({ run: 'run', runedit: 'edit' })[mode] || 'paint';
   const syncBar = () => {
     const mode = state.mode;
     bar.classList.toggle('hidden', !RUN_MODES.includes(mode));
@@ -71,6 +72,9 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     const info = view.querySelector('#run-info');
     const finish = view.querySelector('#run-finish');
     const scale = k();
+    const meters = view.querySelector('#run-meters');
+    meters.classList.toggle('hidden', mode !== 'runedit' || !scale);
+    view.querySelector('#run-close').classList.toggle('hidden', mode === 'runedit'); // «Listo» hace lo mismo y así caben los metros
     if (mode === 'run') {
       title.textContent = item?.name || 'Recorrido';
       const n = layer.draftPoints();
@@ -79,6 +83,14 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
       else info.textContent = `${n - 1} tramo${n === 2 ? '' : 's'}${scale && len ? ` · ${fmtM(len * scale)}` : ''}`;
       finish.textContent = 'Guardar';
       finish.disabled = n < 2;
+    } else if (mode === 'runedit') {
+      const it = layer.itemOf(layer.editing()?.itemId);
+      sw.style.background = it?.color || '#64748b';
+      title.textContent = it?.name || 'Recorrido';
+      info.textContent = 'Arrastra los puntos';
+      meters.querySelector('span').textContent = scale ? fmtM(layer.editLengthPx() * scale) : '';
+      finish.textContent = 'Listo';
+      finish.disabled = false;
     } else {
       title.textContent = mode === 'runpaint' ? 'Pintar avance' : 'Quitar avance';
       info.textContent = mode === 'runpaint' ? 'Pasa el dedo por lo ejecutado · toca un tramo para marcarlo entero' : 'Pasa el dedo por lo que no está ejecutado';
@@ -86,7 +98,7 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
       finish.disabled = false;
     }
     view.querySelector('#run-scale').classList.toggle('hidden', !!scale);
-    view.querySelector('#run-undo').disabled = !(mode === 'run' && layer.draftPoints()) && !undo.some((u) => (mode === 'run' ? u.kind === 'run' : u.kind === 'paint'));
+    view.querySelector('#run-undo').disabled = !(mode === 'run' && layer.draftPoints()) && !undo.some((u) => u.kind === kindOf(mode));
   };
 
   async function saveDraft() {
@@ -100,8 +112,7 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
   }
   async function doUndo() {
     if (state.mode === 'run' && layer.draftPop()) return syncBar();
-    const kinds = state.mode === 'run' ? 'run' : 'paint';
-    const i = undo.map((u) => u.kind).lastIndexOf(kinds);
+    const i = undo.map((u) => u.kind).lastIndexOf(kindOf(state.mode));
     if (i < 0) return;
     const [u] = undo.splice(i, 1);
     if (u.kind === 'run') await layer.remove(u.run);
@@ -120,6 +131,35 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
   view.querySelector('#run-scale').onclick = () => {
     setMode('view'); // guarda el recorrido a medias
     openScale();
+  };
+  // Escribir la distancia exacta: se mueve el extremo relleno (el último que se tocó)
+  view.querySelector('#run-meters').onclick = () => {
+    const now = layer.editLengthPx() * k();
+    modal({
+      title: 'Distancia del recorrido',
+      body: `<label class="field"><span>Metros</span><input class="input" name="m" id="run-length" inputmode="decimal" autocomplete="off" enterkeyhint="done" required value="${now.toFixed(2)}"></label>
+        <p class="muted small">Se mueve el extremo relleno del recorrido. Toca antes el otro extremo si quieres mover ese.</p>`,
+      onOpen: (wrap) => {
+        const field = wrap.querySelector('#run-length');
+        field.focus();
+        field.select();
+      },
+      onSubmit: async (v, form) => {
+        const text = v.m.trim().replace(',', '.').replace(/\s*m$/i, '');
+        const m = /^\d*\.?\d+$|^\d+\.$/.test(text) ? Number(text) : 0;
+        const wrong = (msg) => {
+          form.querySelector('#run-length').classList.add('invalid');
+          toast(msg, 'error');
+          return false;
+        };
+        if (!(m >= 0.01)) return wrong('Escribe una distancia en metros, por ejemplo 4.80');
+        if (text === now.toFixed(2)) return;
+        const change = await layer.editLength(m / k());
+        if (change === false) return wrong('Con esa distancia el recorrido se sale del plano');
+        if (change) undo.push({ kind: 'edit', change });
+        syncBar();
+      },
+    });
   };
   view.querySelector('#run-close').onclick = () => setMode('view');
 
@@ -175,21 +215,24 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
         active = layer.draftDown(p);
       } else if (state.mode === 'runpaint' || state.mode === 'rununpaint') {
         active = layer.paintDown(p, state.scale, state.mode === 'rununpaint');
-      } else active = false;
+      } else if (state.mode === 'runedit') active = layer.editDown(p, state.scale);
+      else active = false;
       if (active) syncBar();
       return active;
     },
     move(p) {
       if (!active) return;
       if (state.mode === 'run') layer.draftMove(p);
+      else if (state.mode === 'runedit') layer.editMove(p);
       else layer.paintMove(p, state.scale);
-      if (state.mode === 'run') syncBar();
+      if (state.mode === 'run' || state.mode === 'runedit') syncBar();
     },
     /** Segundo dedo (zoom) o gesto cancelado. */
     cancel() {
       if (!active) return;
       active = false;
       if (state.mode === 'run') layer.draftCancelSegment();
+      else if (state.mode === 'runedit') layer.editCancel();
       else layer.paintCancel();
       syncBar();
     },
@@ -198,6 +241,9 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
       active = false;
       if (state.mode === 'run') {
         layer.draftUp(state.scale);
+      } else if (state.mode === 'runedit') {
+        const change = await layer.editUp(state.scale);
+        if (change) undo.push({ kind: 'edit', change });
       } else {
         const change = await layer.paintUp();
         if (change) undo.push({ kind: 'paint', change });
@@ -213,7 +259,8 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     lastMode = mode;
     // Al salir del trazado con tramos sin guardar, se guardan (no se pierde lo dibujado)
     if (was === 'run' && mode !== 'run' && layer.draftPoints() > 1) await saveDraft().catch(logError('Metrados: guardar recorrido'));
-    if (mode !== 'run') layer.endDraft();
+    if (mode !== 'run' && mode !== 'runedit') layer.endDraft();
+    if (mode !== 'runedit') layer.endEdit();
     btn.classList.toggle('btn-active', RUN_MODES.includes(mode));
     canvas.classList.toggle('mode-run', mode === 'run');
     canvas.classList.toggle('mode-runpaint', mode === 'runpaint' || mode === 'rununpaint');
@@ -243,6 +290,7 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
           ${last ? `<p class="muted run-sum-last">Último avance: ${esc(last.by || '')} · ${new Date(last.at).toLocaleDateString('es')}</p>` : ''}
         </div>
         ${editable ? `<div class="photo-source">
+          <button type="button" class="source-btn" data-act="edit">${icon('ruler')}<span><strong>Editar distancia</strong><small>Arrastra los puntos${m != null ? ' o escribe los metros' : ''}</small></span></button>
           <button type="button" class="source-btn" data-act="paint">${icon('pencil')}<span><strong>Pintar avance</strong><small>Pasa el dedo por lo ejecutado</small></span></button>
           ${f > 0 ? `<button type="button" class="source-btn" data-act="unpaint">${icon('undo')}<span><strong>Quitar avance</strong><small>Por si se marcó de más</small></span></button>` : ''}
           <button type="button" class="source-btn" data-act="done">${icon('check')}<span><strong>Marcar todo como ejecutado</strong><small>El recorrido entero</small></span></button>
@@ -257,7 +305,10 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
       const act = b.dataset.act;
       close();
-      if (act === 'paint') setMode('runpaint');
+      if (act === 'edit') {
+        layer.startEdit(run);
+        setMode('runedit');
+      } else if (act === 'paint') setMode('runpaint');
       else if (act === 'unpaint') setMode('rununpaint');
       else if (act === 'done') {
         const before = structuredClone(run.done || []);
