@@ -2697,3 +2697,13 @@ en el mismo commit que el cambio.
     portada ni la barra de abajo. Poco después aclaró que la escala tipográfica y el vidrio en capas sí le gustaban, y pidió ver cómo quedarían.
     - Código de la v276 restaurado y quitados `css/scene.css`, `cover.js`, `recent.js`, las dos imágenes y `cover.test.mjs` (siguen en el commit `155a802`). Se conserva el arreglo del margen en `teamsync.test.mjs`.
     - En sus datos pueden quedar `project.coverId`, el archivo «Portada.jpg» y `obraplan.recent`: se ignoran.
+
+273. **Escala tipográfica y vidrio en capas en toda la app (v279)**. Del rediseño del nº 271 le gustaron esas dos cosas. Vio una muestra sobre el diseño de siempre (sin foto, sin barra de abajo, todo en su sitio) y dijo «Me gusta, aplícalo a toda la app».
+    - **Cinco tamaños de texto** (28, 20, 16, 14 y 12: `--fs-display/title/body/small/label`) en lugar de 41. `npm run check` rechaza cualquier otro. Los textos dibujados sobre el plano no cambian.
+    - **Vidrio** en `css/glass.css`: fondo azul muy suave, tarjetas translúcidas sin desenfoque, barra superior y menú del teléfono azul marino con desenfoque, y ventanas, menú ⚙ y ficha de tarea con más desenfoque y sombra.
+    - Donde frenaría, no hay: sobre el plano y el modelo 3D las barras van casi opacas y sin desenfoque, y con la app en nivel Ligero o Mínimo (nº 260) se quita en todas partes.
+    - **Detalles que no se ven a simple vista**: el vidrio de la barra va en un `::before` (con `backdrop-filter` en la barra, los menús que lleva dentro no desenfocan ni se salen de ella) y el oscurecido de las ventanas
+      aparece con color, no con opacidad (la opacidad apaga el desenfoque mientras dura y se veía un salto).
+    - En oscuro, el rojo de lo vencido (`--danger-text`) se aclaró: sobre el vidrio quedaba en 3,5:1.
+    - Tutoriales grabados de nuevo. Pruebas: la del aspecto comprueba el contraste sobre el vidrio en el peor caso, que no haya desenfoque sobre el plano ni en los niveles 1 y 2, y la del nº 185 que las ventanas se distingan. **Sin medir** en
+      un teléfono real: el desenfoque lo hace la gráfica y aquí no la hay.

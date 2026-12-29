@@ -123,6 +123,14 @@ for (const file of appScripts()) {
   }
 }
 
+// Tamaños de texto (nº 273): solo los cinco de css/glass.css, con su variable. Quedan fuera las etiquetas sobre el plano (px) y los que valen 0.
+for (const file of readdirSync(join(ROOT, 'css')).filter((f) => f.endsWith('.css'))) {
+  for (const [i, line] of read(`css/${file}`).split('\n').entries()) {
+    const m = line.match(/font(?:-size)?: *(?:\d{3} +)?[\d.]*[1-9][\d.]*(?:rem|em)\b/);
+    if (m) fail(`css/${file}:${i + 1}: «${m[0]}»; usa var(--fs-label | small | body | title | display)`);
+  }
+}
+
 // ---------- 3 y 4. Service worker y versión ----------
 const sw = readSW();
 if (sw.version == null) fail('sw.js: no se encuentra «const CACHE = \'obraplan-vNN\'»');

@@ -1,0 +1,109 @@
+/* =========================================================================
+   Nº 273 · Escala tipográfica y vidrio en capas, en toda la app.
+
+   TEXTO: solo cinco tamaños, siempre con su variable (`npm run check` rechaza cualquier otro):
+     --fs-display 28  título de pantalla y cifras      --fs-title 20  título de tarjeta, ventana o sección
+     --fs-body 16  texto normal y campos               --fs-small 14  detalles, botones y menú de PC       --fs-label 12  etiquetas
+
+   VIDRIO: cuatro capas, de abajo arriba.
+     0 · fondo: azul muy suave (`body::before`); sin color detrás, el vidrio no se vería.
+     1 · tarjetas: `--card`, translúcidas SIN desenfoque (debajo solo hay fondo liso: desenfocarlo no se nota y cuesta).
+     2 · barra superior y menú lateral del teléfono: azul marino translúcido CON desenfoque (el contenido pasa por debajo).
+     3 · ventanas, menú ⚙ y ficha de tarea: `--glass`, CON desenfoque y sombra grande.
+   Sobre el plano y el modelo 3D, nada de esto: barras casi opacas y sin desenfoque, o se frena el zoom.
+   Con `data-perf` 1 y 2 (js/core/perf.js), ningún desenfoque y superficies casi opacas.
+   Un botón, un campo o un aviso siguen con `--surface`, opaco: así se leen igual en cualquier capa.
+   ========================================================================= */
+:root {
+  --fs-label: .75rem;
+  --fs-small: .875rem;
+  --fs-body: 1rem;
+  --fs-title: 1.25rem;
+  --fs-display: 1.75rem;
+
+  --wash-1: #a9cdf0;
+  --wash-2: #c3e6fa;
+  --card: rgba(255, 255, 255, .7);
+  --card-line: rgba(1, 35, 87, .1);
+  --glass: rgba(249, 252, 255, .84);
+  --edge: rgba(255, 255, 255, .9);        /* luz en el canto de arriba */
+  --lift: 0 1px 2px rgba(1, 35, 87, .05), 0 6px 18px rgba(1, 35, 87, .07);
+  --float: 0 18px 48px rgba(1, 20, 60, .3);
+  --bar-glass: color-mix(in srgb, var(--bar) 88%, transparent);
+  --side-glass: color-mix(in srgb, var(--side) 92%, transparent);
+  --blur: blur(20px) saturate(1.5);
+}
+:root[data-theme="dark"] {
+  --wash-1: #12356e;
+  --wash-2: #0c2850;
+  --card: rgba(44, 74, 124, .4);
+  --card-line: rgba(190, 215, 255, .14);
+  --glass: rgba(17, 33, 63, .86);
+  --edge: rgba(255, 255, 255, .14);
+  --lift: 0 6px 18px rgba(0, 0, 0, .25);
+  --float: 0 18px 48px rgba(0, 0, 0, .55);
+}
+:root:is([data-perf="1"], [data-perf="2"]) { --blur: none; --glass: rgba(249, 252, 255, .98); --bar-glass: var(--bar); --side-glass: var(--side); }
+:root[data-theme="dark"]:is([data-perf="1"], [data-perf="2"]) { --glass: rgba(17, 33, 63, .98); }
+@media (prefers-reduced-transparency: reduce) {
+  :root, :root[data-theme="dark"] { --blur: none; --glass: var(--surface); --card: var(--surface); --bar-glass: var(--bar); --side-glass: var(--side); }
+}
+
+/* ---------- Texto ---------- */
+h1 { font-size: var(--fs-display); line-height: 1.2; letter-spacing: -.02em; }
+:is(.card, .project-card, .model-card) h3, .card h2, .progress-card > strong { font-size: var(--fs-title); line-height: 1.3; font-weight: 650; }
+.card :is(.kpi-cols, .eq-group) h3 { font-size: var(--fs-body); }
+.home-sec-head h2 { font-size: var(--fs-title); }
+.sheet-switch { font-size: var(--fs-body); } /* el nombre del plano comparte la barra con cinco botones */
+@media (min-width: 901px) { .sidebar .nav-item { font-size: var(--fs-small); } }
+.kpi-value { font-size: var(--fs-display); line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+
+/* ---------- 0 · Fondo ---------- */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(90vmax 60vmax at 100% 0, var(--wash-1), transparent 72%),
+    radial-gradient(80vmax 70vmax at 0 100%, var(--wash-2), transparent 70%), var(--bg);
+}
+
+/* ---------- 1 · Tarjetas ---------- */
+:is(.card, .kpis, .folder-card, .sheet-card, .project-card, .model-card, .trash-item, .tr-item, .board-card, .table-wrap, .config-index, .config-nav, .bk-option, .empty) {
+  background: var(--card); border-color: var(--card-line); border-radius: var(--radius-lg);
+}
+:is(.card, .kpis, .folder-card, .project-card, .model-card, .table-wrap, .config-index, .config-nav) { box-shadow: inset 0 1px 0 var(--edge), var(--lift); }
+.kpis .kpi, .folder-body { background: transparent; }
+.kpis .kpi { border-color: var(--card-line); }
+.kpis .kpi.kpi-open { background: var(--surface-2); }
+.card .card, .modal .card, .drawer .card { box-shadow: none; }
+/* Ficha de tarea: celdas de vidrio, con la rejilla dibujada por ellas mismas */
+.tv-grid { background: none; border: 1px solid var(--card-line); }
+.tv-row { background: var(--card); box-shadow: 0 0 0 1px var(--card-line); }
+
+/* ---------- 2 · Barras ----------
+   El vidrio va en un ::before: con `backdrop-filter` en la barra, los menús que lleva dentro no podrían desenfocar ni salirse de ella. */
+:is(.topbar, .appbar) { background: transparent; }
+:is(.topbar, .appbar)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--bar-glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.sidebar { background: var(--side-glass); }
+@media (max-width: 900px) { .sidebar { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); } }
+
+/* ---------- 3 · Lo que flota ---------- */
+:is(.modal, .app-menu, .drawer) {
+  background: var(--glass); border-color: color-mix(in srgb, var(--edge) 60%, transparent); box-shadow: var(--float);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.modal { border-radius: var(--radius-xl); }
+.app-menu { border-radius: var(--radius-lg); }
+:is(.modal-head, .drawer-head) { background: var(--bar-glass); }
+.modal-backdrop, .modal-backdrop.closing { background: rgba(4, 18, 48, .4); }
+/* El oscurecido aparece con su color, no con opacidad: la opacidad apaga el desenfoque de la ventana mientras dura y se veía un salto */
+.modal-backdrop { animation-name: scrim-in; }
+.modal-backdrop.closing { animation-name: scrim-out; }
+@keyframes scrim-in { from { background-color: transparent; } }
+@keyframes scrim-out { to { background-color: transparent; } }
+@media (max-width: 900px) { .modal-sheet { border-radius: var(--radius-xl) var(--radius-xl) 0 0; } }
+
+/* ---------- Sobre el plano: casi opaco y sin desenfoque ---------- */
+.tool-rail, .flyout, .version-chip, .page-nav, .viewer-pop { background: color-mix(in srgb, var(--surface) 94%, transparent); border-radius: var(--radius-lg); }

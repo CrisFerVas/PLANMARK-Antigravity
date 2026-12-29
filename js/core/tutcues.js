@@ -4,8 +4,8 @@ export const TUT_CUES = {
     "secs": 14,
     "cues": [
       [0, "Abre la carpeta y toca un plano"],
-      [3.6, "Separa dos dedos para acercarte"],
-      [9.6, "Desliza para ver el siguiente plano"]
+      [4.3, "Separa dos dedos para acercarte"],
+      [10.4, "Desliza para ver el siguiente plano"]
     ]
   },
   "tareas": {
@@ -30,7 +30,7 @@ export const TUT_CUES = {
     "secs": 14,
     "cues": [
       [0, "Toca el lápiz y luego la regla"],
-      [3.7, "Comprueba la escala del plano"],
+      [3.8, "Comprueba la escala del plano"],
       [6.6, "Arrastra de un punto a otro"],
       [12.2, "La medida sale en metros"]
     ]
@@ -57,11 +57,11 @@ export const TUT_CUES = {
     "cues": [
       [0, "Toca el modelo para abrirlo"],
       [3.6, "Un dedo gira, dos dedos acercan"],
-      [8.7, "Con la lupa buscas un elemento"]
+      [8.6, "Con la lupa buscas un elemento"]
     ]
   },
   "metrar": {
-    "secs": 20,
+    "secs": 19,
     "cues": [
       [0, "Toca la wincha y crea una partida"],
       [5.6, "Traza el recorrido con el dedo"],

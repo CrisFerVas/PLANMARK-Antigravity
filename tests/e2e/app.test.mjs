@@ -155,7 +155,7 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
   await context.close();
 });
 
-for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del dispositivo hasta elegir), encabezados azules y sin transparencias (nº 227, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del dispositivo hasta elegir), encabezados azules y vidrio en capas legible (nº 227 y 273, ${desktop ? 'PC' : 'teléfono'})`, async () => {
   const { page, context, errors } = await newPhone(browser, { desktop });
   // Restos de una versión con temas: modo claro fijo y su hoja de variables guardada
   await page.goto(`${server.url}icons/icon-64.png`);
@@ -168,11 +168,11 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   await openApp(page, server.url);
   const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
-  assert.equal(await css('--bg'), '#080d17', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
+  assert.equal(await css('--bg'), '#081226', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
   assert.equal(await page.evaluate(() => ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'].filter((k) => localStorage.getItem(k) != null).length), 0);
   await page.emulateMedia({ colorScheme: 'light' });
   await until(page, () => document.documentElement.dataset.theme === 'light'); // sin elegir nada, cambia con el dispositivo
-  assert.equal(await css('--bg'), '#ffffff');
+  assert.equal(await css('--bg'), '#e6eef8');
   assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#012357');
 
   // ⚙ › Apariencia: solo Claro y Oscuro; lo elegido manda sobre el dispositivo y se recuerda
@@ -181,13 +181,13 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   assert.deepEqual((await page.locator('[aria-label=Tema] .theme-opt').allInnerTexts()).map((x) => x.trim()), ['Claro', 'Oscuro']);
   assert.ok(await page.locator('.theme-opt input[value=light]').isChecked());
   await page.click('.theme-opt:has([value=dark])');
-  assert.equal(await css('--bg'), '#080d17');
+  assert.equal(await css('--bg'), '#081226');
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await theme(), 'dark', 'oscuro desde el primer momento, con el dispositivo en claro');
   await page.waitForSelector('.theme-opt input[value=dark]:checked');
   await page.click('.theme-opt:has([value=light])');
   await page.emulateMedia({ colorScheme: 'dark' });
-  assert.equal(await css('--bg'), '#ffffff');
+  assert.equal(await css('--bg'), '#e6eef8');
   // Dos combinaciones de colores a prueba (nº 228): se cambian al momento y se recuerdan
   assert.ok(await page.locator('[name=colors][value=marino]').isChecked());
   await page.click('.theme-opt:has([value=azul])');
@@ -197,7 +197,7 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   assert.equal(await css('--bar'), '#023e96');
   await page.waitForSelector('[name=colors][value=azul]:checked');
   await page.evaluate(() => import('/js/core/prefs.js').then((m) => m.resetPrefs()));
-  assert.equal(await css('--bg'), '#080d17', 'al restablecer vuelve a seguir al dispositivo');
+  assert.equal(await css('--bg'), '#081226', 'al restablecer vuelve a seguir al dispositivo');
   assert.equal(await css('--bar'), '#012357');
 
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
@@ -216,23 +216,62 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
         assert.ok(r >= min, `${colorScheme}, ${colors}: ${a} sobre ${b} = ${r.toFixed(2)}`);
       }
     }
-    // Nada con desenfoque, ni barras, menús o tarjetas translúcidos o con degradado
+    // Vidrio en capas (nº 273): legible en el peor caso (lo que puede quedar debajo) y sin desenfoque donde frenaría
+    const poor = await page.evaluate((dark) => {
+      const rgba = (value) => {
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: `color:${value}` }));
+        c.fillStyle = getComputedStyle(probe).color;
+        probe.remove();
+        c.fillRect(0, 0, 1, 1);
+        const [r, g, b, al] = c.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, al / 255];
+      };
+      const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+      const lum = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const v = (n) => rgba(`var(${n})`);
+      const washes = ['--bg', '--wash-1', '--wash-2'].map(v);
+      // Bajo una ventana, todo está oscurecido (.modal-backdrop); bajo la barra puede pasar un plano, blanco
+      const behind = over([4, 18, 48, 0.4], dark ? [160, 160, 160] : [90, 100, 120]);
+      const cases = [...washes.flatMap((w) => [['--text', w], ['--muted', w], ['--danger-text', over(v('--card'), w)], ['--muted', over(v('--card'), w)]]),
+        ['--text', over(v('--glass'), behind)], ['--muted', over(v('--glass'), behind)], ['--danger-text', over(v('--glass'), behind)],
+        ['--bar-text', over(v('--bar-glass'), [255, 255, 255])], ['--side-text', over(v('--side-glass'), [255, 255, 255])]];
+      return cases.map(([n, bg]) => {
+        const [x, y] = [lum(v(n)), lum(bg)].sort((m, k) => k - m);
+        return [n, bg.map(Math.round).join(), +((x + 0.05) / (y + 0.05)).toFixed(2)];
+      }).filter(([, , r]) => r < 4.5);
+    }, colorScheme === 'dark');
+    assert.deepEqual(poor, [], colorScheme);
     for (const hash of ['#/', `#/p/${pid}/dashboard`, `#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
       await page.goto(server.url + hash);
       await settle(page);
-      const bad = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar, .card, .kpis, .folder-card, .project-card, .table-wrap, .btn, .fab')].filter((e) => e.offsetParent).filter((e) => {
+      // Las tarjetas no llevan desenfoque (se desplazan con la lista) y ningún botón ni campo es translúcido
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.card, .kpis, .folder-card, .project-card, .sheet-card, .table-wrap, .btn, .input, .fab')].filter((e) => e.offsetParent).filter((e) => {
         const s = getComputedStyle(e);
         const alpha = s.backgroundColor.match(/rgba\(.*, ([\d.]+)\)/);
-        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 18;
+        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (e.matches('.btn, .input, .fab') && alpha && +alpha[1] > 0 && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 18;
       }).map((e) => e.className));
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
-      const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
-      assert.ok(heads.length && heads.every((c) => c === 'rgb(1, 35, 87)'), `${hash}: encabezados ${heads}`);
+      const blurs = () => page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar')].filter((e) => e.offsetParent).some((e) => [e, '::before'].some((x) => getComputedStyle(e, x === e ? null : x).backdropFilter !== 'none')));
+      await page.evaluate(() => { document.documentElement.dataset.perf = '0'; });
+      if (!desktop) assert.ok(await blurs(), `${hash}: la barra desenfoca lo que pasa por debajo`);
+      for (const level of ['1', '2']) {
+        await page.evaluate((l) => { document.documentElement.dataset.perf = l; }, level);
+        assert.equal(await blurs(), false, `${hash}: sin desenfoque en el nivel ${level}`);
+      }
     }
+    // Sobre el plano, ni un desenfoque: frenaría el zoom
+    await page.evaluate(() => { document.documentElement.dataset.perf = '0'; });
+    const plan = await page.evaluate(async (id) => (await (await import('/js/core/db.js')).db.byProject('sheets', id))[0].id, pid);
+    await page.goto(`${server.url}#/p/${pid}/plans/${plan}`);
+    await page.waitForSelector('.tool-rail');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.viewer, .viewer *')].filter((e) => getComputedStyle(e).backdropFilter !== 'none').map((e) => e.className)), []);
+    await page.goto(`${server.url}#/p/${pid}/tasks`);
+    await page.waitForSelector('.page-head .btn-primary');
   }
   // Las ventanas y la ficha de tarea llevan el mismo encabezado, en claro y en oscuro
   const head = (sel) => page.locator(sel).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).borderBottomWidth]);
-  const blue = ['rgb(1, 35, 87)', 'rgb(255, 255, 255)', '0px']; // azul liso, sin raya debajo (nº 232)
+  const blue = ['color(srgb 0.00392157 0.137255 0.341176 / 0.88)', 'rgb(255, 255, 255)', '0px']; // azul marino, sin raya debajo (nº 232)
   assert.equal(await page.locator('.page-head .btn-primary').evaluate((e) => getComputedStyle(e).boxShadow), 'none');
   await page.click('.page-head .btn-primary');
   await page.waitForSelector('.modal-head h2');
@@ -883,7 +922,7 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 
-  test(`ventanas: son opacas y un toque que la cierra no actúa sobre lo de debajo (nº 185, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+  test(`ventanas: se distinguen de lo de debajo y un toque que la cierra no actúa sobre lo de debajo (nº 185, ${desktop ? 'PC' : 'teléfono'})`, async () => {
     const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
     await openApp(page, server.url);
     await loadDemo(page);
@@ -901,8 +940,16 @@ for (const desktop of [false, true]) {
       b.onclick = () => window.__hits++;
       document.body.appendChild(b);
     });
-    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.modal')).backgroundColor);
-    assert.ok(!/rgba\(.*,\s*0?\.\d+\)$|color\(srgb [^)]* \/ 0?\.\d+\)/.test(bg), `ventana sin transparencia (${bg})`);
+    // Vidrio con desenfoque (nº 273): nunca translúcida sin desenfocar, que era lo que confundía una ventana con la de debajo
+    for (const [level, min, blur] of [['0', 0.8, true], ['1', 0.95, false], ['2', 0.95, false]]) {
+      const [bg, filter] = await page.evaluate((l) => {
+        document.documentElement.dataset.perf = l;
+        const s = getComputedStyle(document.querySelector('.modal'));
+        return [s.backgroundColor, s.backdropFilter];
+      }, level);
+      assert.ok(Number(bg.match(/, ([\d.]+)\)$/)?.[1] ?? 1) >= min, `nivel ${level}: ${bg}`);
+      assert.equal(filter !== 'none', blur, `nivel ${level}: ${filter}`);
+    }
     await page.waitForTimeout(500);
     // Doble toque rápido en «Guardar»: el segundo cae mientras la ventana se cierra
     const r = await page.locator('.modal [type=submit]').boundingBox();
