@@ -260,7 +260,7 @@ test('muchas anotaciones grandes de golpe (más de lo que admite un envío) sube
     const { syncNow } = await import('/js/core/sync.js');
     await syncNow();
     return (await (await import('/js/core/db.js')).db.outboxCount()) === 0;
-  }, 40000);
+  }, undefined, { timeout: 90000 }); // en GitHub tarda ~40 s
   const a2 = await device('ana', { account: a.account });
   await sync(a2);
   assert.equal((await dump(a2, ids.p)).markups.length, 100);

@@ -2691,3 +2691,4 @@ en el mismo commit que el cambio.
     - **Fluidez**: desenfoque solo sobre la foto y ninguno con la app en nivel Ligero o Mínimo (nº 260). El visor de planos no cambia.
     - Fallos vistos al probar: los botones fijos tapaban el texto al bajar (ahora suben con la foto), el vidrio claro se veía gris en PC (más opaco) y la animación de entrada apagaba el desenfoque (sin animación en `.lux`).
     - Pruebas: `cover.test.mjs` (7), en teléfono y PC; la del aspecto sigue exigiendo superficies lisas en el resto de pantallas. **Sin medir** en un teléfono real.
+    - En GitHub falló una prueba de sincronización ajena a esto: pasaba su margen de 40 s como dato de `until` (4.º argumento, `{ timeout }`) y esperaba solo 10 s. Corregida, con 90 s.
