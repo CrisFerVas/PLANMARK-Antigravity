@@ -3,15 +3,14 @@
 // { points: [[x, y]], photoIds: [...], caption, author, createdAt }  (coordenadas normalizadas 0-1)
 
 import { db, uid, fileUrl, fileBlob, saveFile, fileIsVideo } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile, download, logError, fileSafe } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile, fileSafe } from '../core/ui.js';
 import { isVideo } from '../media/video.js';
 import { icon } from '../core/icons.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, copyPhotoMarkups, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+import { mountAnnotatedPhoto, copyPhotoMarkups } from '../media/photoannotate.js';
+import { downloadShown } from '../media/photodownload.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 
-const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
-// Nombre de descarga solo en ASCII (Chrome descarta los nombres con tildes en algunos casos)
 import { trashPin, trashPart } from '../project/trashitems.js';
 
 export async function loadPhotoPins(projectId, sheetId, docs = null) {
@@ -183,34 +182,9 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       draw();
     });
     // Descargar (nº 199): con anotaciones, elegir entre la foto con ellas dibujadas o la original
-    root.querySelector('#pv-download').addEventListener('click', async () => {
-      const id = pin.photoIds[index];
+    root.querySelector('#pv-download').addEventListener('click', () => {
       const sheet = ctx.sheets?.find((s) => s.id === pin.sheetId);
-      const base = `${fileSafe(sheet?.name) || 'plano'}_foto_${String(index + 1).padStart(2, '0')}`;
-      const original = async () => {
-        const blob = await fileBlob(id).catch(() => null);
-        if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
-        const meta = await db.get('files', id).catch(() => null);
-        const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
-        download(`${base}.${(MEDIA_EXT[blob.type] || fromName || (isVid ? 'mp4' : 'jpg')).toLowerCase()}`, blob);
-      };
-      const box = root.querySelector('#pv-photo');
-      if (isVid || !(box.querySelector('svg.markups .markups-saved')?.childElementCount > 0)) return original();
-      const { el: dlg, close: closeDlg } = modal({
-        title: 'Descargar foto',
-        sheet: true,
-        body: `<div class="photo-source">
-          <button type="button" class="source-btn" data-dl="marked">${icon('pencil', 26)}<span><strong>Con anotaciones</strong><small>La foto con los dibujos y textos</small></span></button>
-          <button type="button" class="source-btn" data-dl="original">${icon('camera', 26)}<span><strong>Original</strong><small>La foto tal como se hizo</small></span></button>
-        </div>`,
-      });
-      dlg.querySelector('[data-dl=original]').addEventListener('click', () => { closeDlg(); original(); });
-      dlg.querySelector('[data-dl=marked]').addEventListener('click', async () => {
-        closeDlg();
-        const blob = await flattenAnnotatedPhoto(box).catch(logError('Fotos del plano: foto con anotaciones'));
-        if (blob) download(`${base}_anotada.jpg`, blob);
-        else original();
-      });
+      downloadShown(root.querySelector('#pv-photo'), pin.photoIds[index], `${fileSafe(sheet?.name) || 'plano'}_foto_${String(index + 1).padStart(2, '0')}`);
     });
     root.querySelector('.prev')?.addEventListener('click', () => go(-1));
     root.querySelector('.next')?.addEventListener('click', () => go(1));

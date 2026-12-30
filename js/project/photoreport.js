@@ -4,7 +4,7 @@
 // por correo o WhatsApp; los vídeos no caben en un documento y solo se cuentan.
 import { db, fileBlob, fileIsVideo, statusOf } from '../core/db.js';
 import { esc, modal, toast, progressToast, download, userName, fileSafe, logError } from '../core/ui.js';
-import { mountAnnotatedPhoto, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+import { flattenPhoto } from '../media/photodownload.js';
 import { fmtDur } from '../media/voicenote.js';
 
 const REPORT_PX = 1600; // lado mayor de cada foto en el informe
@@ -68,20 +68,8 @@ async function toJpeg(source, max = REPORT_PX) {
 /** Foto con sus anotaciones dibujadas (si las tiene), ya reducida. null si no está en este dispositivo. */
 async function photoImage(ctx, id, annotated) {
   if (annotated.has(id)) {
-    // Se monta fuera de la pantalla con las mismas piezas que el visor y se aplana (como al descargarla, nº 199)
-    const box = document.createElement('div');
-    Object.assign(box.style, { position: 'fixed', left: '-10000px', top: '0', width: '400px', height: '300px', pointerEvents: 'none' });
-    document.body.appendChild(box);
-    try {
-      const view = await mountAnnotatedPhoto(box, ctx, id);
-      const flat = view ? await flattenAnnotatedPhoto(box) : null;
-      view?.destroy();
-      if (flat) return await toJpeg(flat);
-    } catch (e) {
-      logError('Informe: foto anotada')(e);
-    } finally {
-      box.remove();
-    }
+    const flat = await flattenPhoto(ctx, id).catch(logError('Informe: foto anotada'));
+    if (flat) return toJpeg(flat);
   }
   const blob = await fileBlob(id).catch(() => null);
   return blob ? toJpeg(blob).catch(() => null) : null;

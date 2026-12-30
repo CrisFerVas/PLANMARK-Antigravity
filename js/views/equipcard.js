@@ -3,15 +3,15 @@
 
 import { esc, modal, toast, confirmDialog, choosePhotos, download, fmtDateTime, logError, listenWhile, fileSafe } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { db, deleteFile, fileBlob, fileIsVideo } from '../core/db.js';
+import { deleteFile, fileIsVideo } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+import { downloadOriginal } from '../media/photodownload.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { equipStatuses, marksOf, codeKey, equipDocs, saveEquip, scopeOf } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
 import { ROOT, folderName, KINDS, kindOf, loadItems, saveItem } from '../plans/equipitems.js';
-import { MEDIA_EXT } from './equipexport.js';
 import { askNewCategory, catOptions, noSpaceAfterDot } from './equipdialogs.js';
 
 /**
@@ -60,13 +60,7 @@ function openEquipPhoto(ctx, item, fileId, index, editable) {
         ${editable && !isVid ? '<button type="button" class="btn btn-primary" data-pv-annotate>✎ Anotar foto</button>' : ''}
       </div></div>`;
     const actions = root.querySelector('#eq-pv-actions');
-    const original = async () => {
-      const blob = await fileBlob(id).catch(() => null);
-      if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
-      const meta = await db.get('files', id).catch(() => null);
-      const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
-      download(`${base}.${(MEDIA_EXT[blob.type] || fromName || (isVid ? 'mp4' : 'jpg')).toLowerCase()}`, blob);
-    };
+    const original = () => downloadOriginal(id, base);
     actions.querySelector('[data-pv-dl="original"]').addEventListener('click', original);
     actions.querySelector('[data-pv-annotate]')?.addEventListener('click', async () => {
       await openPhotoAnnotator(ctx, id);

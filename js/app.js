@@ -19,6 +19,7 @@ import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderEquipment } from './views/equipment.js';
 import { renderMetrados } from './views/metrados.js';
+import { renderPhotos } from './views/photos.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { renderReceive } from './views/receive.js';
 import { startPrefsSync } from './core/prefs.js';
@@ -37,6 +38,7 @@ const NAV_GROUPS = [
   { id: 'field', label: 'Trabajo en obra', items: [
     { id: 'plans', label: 'Planos', icon: 'plans' },
     { id: 'tasks', label: 'Tareas', icon: 'tasks' },
+    { id: 'photos', label: 'Fotos', icon: 'camera' },
     { id: 'forms', label: 'Partes e inspecciones', icon: 'forms' },
     { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   ] },
@@ -418,6 +420,7 @@ async function route() {
     equipment: () => renderEquipment(view, ctx, new URLSearchParams(query)),
     boards: () => renderEquipment(view, ctx, new URLSearchParams(query), 'board'),
     metrados: () => renderMetrados(view, ctx),
+    photos: () => renderPhotos(view, ctx, new URLSearchParams(query)),
   };
   const render = Object.hasOwn(renderers, section) ? renderers[section] : renderers.plans; // «#/p/…/constructor» no es una pantalla
   ctx.rerender = async () => {

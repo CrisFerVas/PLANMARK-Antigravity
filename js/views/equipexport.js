@@ -1,14 +1,11 @@
 // Exportar Equipos y Tableros (nº 205): libro de Excel (nº 164, 171, 197) y fotos en carpetas para el .zip (nº 174).
 
-import { db, fileBlob } from '../core/db.js';
+import { mediaFile, pathSafe } from '../media/photodownload.js';
 import { equipStatuses, catPlural } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { ROOT, KINDS, hasStatus, shownStatuses, inFolder, folderTree, catOrder } from '../plans/equipitems.js';
 
-// Nombre de carpeta o archivo válido en Windows, Android y Mac (se conservan tildes y espacios)
-const pathSafe = (t) => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '') || 'sin nombre';
-export const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
 /**
  * Archivos del .zip de fotos (nº 174, 181): «Carpeta/Subcarpeta/<Categoría en plural>/<elemento>/<elemento>_01.jpg». La carpeta
@@ -26,13 +23,10 @@ export async function equipmentPhotoEntries(items) {
     usedDirs.set(dir, it);
     let n = 0;
     for (const id of it.doc.photoIds) {
-      const blob = await fileBlob(id).catch(() => null);
-      if (!blob) continue;
-      const meta = await db.get('files', id).catch(() => null);
-      const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
-      const ext = (MEDIA_EXT[blob.type] || fromName || 'jpg').toLowerCase();
+      const f = await mediaFile(id);
+      if (!f) continue;
       n++;
-      entries.push({ name: `${dir}/${name}_${String(n).padStart(2, '0')}.${ext}`, blob, equip: dir });
+      entries.push({ name: `${dir}/${name}_${String(n).padStart(2, '0')}.${f.ext}`, blob: f.blob, equip: dir });
     }
   }
   return entries;

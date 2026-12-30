@@ -1379,6 +1379,14 @@ export async function renderViewer(view, ctx, sheetId, params) {
       setTimeout(() => el?.classList.remove('flash'), 2400);
     }
   }
+  // Abierto desde la pantalla Fotos (nº 279): se centra en el punto de esa foto
+  const photoPin = params.get('photo') && photoPins.find((p) => p.id === params.get('photo'));
+  if (photoPin) {
+    centerOn(photoPin.points[0][0], photoPin.points[0][1], fitScale() * 2.5);
+    const el = pinsEl.querySelector(`[data-photo-pin="${CSS.escape(photoPin.id)}"]`);
+    el?.classList.add('flash');
+    setTimeout(() => el?.classList.remove('flash'), 2400);
+  }
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);
   if (focus) {

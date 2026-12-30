@@ -2733,3 +2733,9 @@ en el mismo commit que el cambio.
 278. **Ficha de un recorrido de metrado más sencilla y avance del color de la línea (v284)**. Tenía seis bloques grandes iguales y no cabía en la pantalla. Ahora: el % en grande con «X m de Y m», un botón principal «Pintar avance», «Marcar todo» y «Quitar avance»
     (solo los que sirven: completa no ofrece pintar; sin avance no ofrece quitar) y una lista corta con Distancia, Partida y Eliminar. Cabe entera, sin desplazarse. El avance se pinta del color de su partida (trazo ancho y translúcido sobre la línea fina),
     también en las barras de la pantalla Metrados. Tutorial `metrar` grabado de nuevo. Prueba en `metrados.test.mjs` (teléfono y PC).
+
+279. **Fotos de todo el proyecto (v285)**. Sección nueva «Fotos» en el menú del proyecto (`#/p/:id/photos`, `views/photos.js` y `project/projectphotos.js`) y «Ver sus fotos» en el ⋮ de cada carpeta de Planos (`?f=`). Junta las fotos y los vídeos de
+    puntos del plano, tareas, equipos, tableros, partes e imágenes adjuntas, por carpeta y plano (lo que no está en un plano, al final). Las copias que lleva una tarea creada desde un punto de fotos no se repiten, salvo que se anoten aparte.
+    Al abrir una: carpeta, plano, origen, fecha y autor, «Ver en el plano» (`?photo=<punto>` centra y resalta el punto; la ← vuelve a la foto con `?see=`) o abrir su ficha. Descarga: todas, una carpeta, un plano o las elegidas («Seleccionar» o
+    mantener pulsada una). Una sola baja como foto; varias, en un .zip «Carpeta/Subcarpeta/Plano/fecha título_01.jpg», y las anotadas también con sus dibujos («_anotada.jpg»). Límite de 3,8 GB por .zip. Las miniaturas se cargan al acercarse a la
+    pantalla. La descarga de fotos de todos los visores está ahora en `media/photodownload.js`. Pruebas: `photos.test.mjs` (teléfono y PC) y la pantalla en `overflow.test.mjs`.

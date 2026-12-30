@@ -468,6 +468,7 @@ function folderActions(ctx, path, pickAndUpload) {
     editable && { icon: 'upload', label: 'Subir planos aquí', run: () => pickAndUpload(path) },
     editable && { icon: 'folderPlus', label: 'Nueva subcarpeta', run: () => newFolderDialog(ctx, path) },
     n && { icon: 'download', label: `Descargar PDF (${n} página${n === 1 ? '' : 's'})`, run: () => openExportDialog(ctx, sheetsIn(ctx, path, true), { choose: true }) },
+    n && { icon: 'camera', label: 'Ver sus fotos', run: () => (location.hash = `#/p/${ctx.project.id}/photos?f=${encodeURIComponent(path)}`) },
     editable && { icon: 'edit', label: 'Renombrar, mover o eliminar', run: () => editFolderDialog(ctx, path, '') },
   ].filter(Boolean);
   if (!items.length) return toast('No hay acciones disponibles para esta carpeta');
