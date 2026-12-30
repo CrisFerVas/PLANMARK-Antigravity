@@ -190,7 +190,7 @@ for (const desktop of [false, true]) {
     assert.ok(await page.locator('.modal .run-sum').isVisible());
     const sum = await page.locator('.modal .run-sum').innerText();
     assert.match(sum, /40,00 m/);
-    assert.match(sum, /20,00 m \(50 %\)/);
+    assert.match(sum, /50 %[\s\S]*20,00 m de 40,00 m/);
     await page.click('.modal [data-close]');
     await page.waitForSelector('.modal', { state: 'detached' });
 
@@ -387,6 +387,55 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('#run-bar.hidden', { state: 'attached' });
     assert.equal(await page.locator('.run-handle').count(), 0);
     assert.equal(await page.locator('svg.runs .runs-saved .run').count(), 1);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const [name, opts, vp] of [['teléfono', {}, { width: 384, height: 700 }], ['PC', { desktop: true }, null]]) {
+  test(`metrados (${name}): la ficha de un recorrido se ve entera, con solo lo que toca y el avance de su color (nº 278)`, async () => {
+    const { page, context, errors } = await newPhone(browser, opts);
+    if (vp) await page.setViewportSize(vp);
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlan(page, pid);
+    await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      await db.put('quantities', { id: 'q1', projectId: p, name: 'DUCTO DE EXTRACCIÓN', color: '#dc2626', unit: 'm', createdAt: 1 });
+      await db.put('quantities', { id: 'q2', projectId: p, name: 'Tubería de agua helada de impulsión de 2 pulgadas', color: '#2563eb', unit: 'm', createdAt: 2 });
+      await db.put('markups', { id: 'r1', projectId: p, sheetId: 'mt-1', type: 'run', itemId: 'q1', points: [[0.2, 0.5], [0.6, 0.5]], done: [{ a: 0, b: 0.5, at: 1, by: 'Yo' }], createdAt: 1, updatedAt: 1 });
+    }, pid);
+    await openPlan(page, pid, 'mt-1');
+    const stroke = () => page.evaluate(() => ['.run-plan', '.run-done'].map((c) => getComputedStyle(document.querySelector(`svg.runs ${c}`)).stroke));
+    assert.deepEqual(await stroke(), ['rgb(220, 38, 38)', 'rgb(220, 38, 38)'], 'avance del color de la línea');
+    const acts = () => page.locator('.modal .run-acts [data-act]').evaluateAll((l) => l.map((b) => b.dataset.act));
+    const open = async () => {
+      await tapAt(page, !!opts.desktop, 0.3);
+      await page.waitForSelector('.modal .run-sum');
+    };
+    await open();
+    assert.deepEqual(await acts(), ['paint', 'done', 'unpaint']);
+    const fits = () => page.evaluate(() => {
+      const b = document.querySelector('.modal .modal-body');
+      return b.scrollHeight - b.clientHeight <= 1 && b.scrollWidth <= b.clientWidth;
+    });
+    assert.ok(await fits(), 'sin desplazarse');
+    // Cambiar de partida: la ficha y la línea toman su nombre y su color
+    await page.evaluate(() => {
+      const s = document.querySelector('.modal [data-act-item]');
+      s.value = 'q2';
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.waitForFunction(() => document.querySelectorAll('.modal').length === 1 && document.querySelector('.modal h2').textContent.startsWith('Tubería'));
+    assert.ok(await fits(), 'un nombre largo no la ensancha');
+    assert.deepEqual(await stroke(), ['rgb(37, 99, 235)', 'rgb(37, 99, 235)']);
+    // Marcar todo: queda completa y ya no ofrece pintar
+    await page.click('.modal [data-act="done"]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, async (p) => (await (await import('/js/plans/runs.js')).runDocs(p))[0].done.length === 2, pid);
+    await open();
+    assert.deepEqual(await acts(), ['unpaint']);
+    assert.match(await page.locator('.modal .run-sum').innerText(), /100 %/);
     await expectNoErrors(page, errors);
     await context.close();
   });

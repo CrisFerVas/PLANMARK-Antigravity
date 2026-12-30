@@ -67,7 +67,8 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     if (!RUN_MODES.includes(mode)) return;
     const item = layer.draftItem();
     const sw = view.querySelector('#run-swatch');
-    sw.style.background = mode === 'run' ? item?.color || '#64748b' : mode === 'runpaint' ? '#22c55e' : '#ef4444';
+    sw.style.background = mode === 'run' ? item?.color || '#64748b' : '';
+    sw.classList.toggle('hidden', mode === 'runpaint' || mode === 'rununpaint'); // cada recorrido se pinta de su color
     const title = view.querySelector('#run-title');
     const info = view.querySelector('#run-info');
     const finish = view.querySelector('#run-finish');
@@ -180,8 +181,8 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
         ${items.map((i) => `<button class="flyout-item" role="menuitem" data-run-item="${i.id}"><span class="run-dot" style="--rc:${i.color}"></span><span>${esc(i.name)}</span></button>`).join('')}
         <button class="flyout-item flyout-new" role="menuitem" data-run-act="new">${icon('plus')}<span>Nueva partida…</span></button>
         ${has ? `<p class="flyout-title flyout-title-sep">Avance</p>
-        <button class="flyout-item" role="menuitem" data-run-act="paint"><span class="run-dot" style="--rc:#22c55e"></span><span>Pintar avance</span></button>
-        <button class="flyout-item" role="menuitem" data-run-act="unpaint"><span class="run-dot run-dot-off" style="--rc:#ef4444"></span><span>Quitar avance</span></button>` : ''}
+        <button class="flyout-item" role="menuitem" data-run-act="paint">${icon('pencil')}<span>Pintar avance</span></button>
+        <button class="flyout-item" role="menuitem" data-run-act="unpaint">${icon('undo')}<span>Quitar avance</span></button>` : ''}
         <a class="flyout-item" role="menuitem" href="#/p/${ctx.project.id}/metrados">${icon('tape')}<span>Ver metrados</span></a>`;
     }
     group.classList.toggle('open', open);
@@ -276,31 +277,36 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     const item = layer.itemOf(run.itemId);
     const m = runMeters(run);
     const f = doneFraction(run);
-    const pct = Math.round(f * 100);
-    const len = m != null ? fmtM(m) : `${Math.round(lengthPx(run.points, W, H))} px (plano sin escala)`;
+    const full = f > 0.999;
+    const pct = full ? 100 : Math.min(99, Math.round(f * 100));
+    const len = m != null ? fmtM(m) : 'Plano sin escala';
     const last = (run.done || []).reduce((a, d) => (d.at > (a?.at || 0) ? d : a), null);
+    const act = (id, ic, label, cls = '') => `<button type="button" class="btn ${cls}" data-act="${id}">${icon(ic, 20)}<span>${label}</span></button>`;
     const { el, close } = modal({
       title: item?.name || 'Recorrido',
       sheet: true,
+      quiet: true,
       body: `
         <div class="run-sum" style="--rc:${item?.color || '#64748b'}">
-          <div class="run-sum-row"><span>Recorrido</span><b>${len}</b></div>
-          <div class="run-sum-row"><span>Ejecutado</span><b>${m != null ? fmtM(m * f) : ''} (${pct} %)</b></div>
+          <div class="run-sum-row"><b class="run-sum-pct">${pct} %</b><span>${m != null ? `<b>${fmtM(m * f)}</b> de ${len}` : len}</span></div>
           <div class="run-sum-bar"><span style="width:${pct}%"></span></div>
-          ${last ? `<p class="muted run-sum-last">Último avance: ${esc(last.by || '')} · ${new Date(last.at).toLocaleDateString('es')}</p>` : ''}
+          <p class="muted run-sum-last">${last ? `Último avance: ${new Date(last.at).toLocaleDateString('es')}${last.by ? ` · ${esc(last.by)}` : ''}` : 'Todavía sin avance'}</p>
         </div>
-        ${editable ? `<div class="photo-source">
-          <button type="button" class="source-btn" data-act="edit">${icon('ruler')}<span><strong>Editar distancia</strong><small>Arrastra los puntos${m != null ? ' o escribe los metros' : ''}</small></span></button>
-          <button type="button" class="source-btn" data-act="paint">${icon('pencil')}<span><strong>Pintar avance</strong><small>Pasa el dedo por lo ejecutado</small></span></button>
-          ${f > 0 ? `<button type="button" class="source-btn" data-act="unpaint">${icon('undo')}<span><strong>Quitar avance</strong><small>Por si se marcó de más</small></span></button>` : ''}
-          <button type="button" class="source-btn" data-act="done">${icon('check')}<span><strong>Marcar todo como ejecutado</strong><small>El recorrido entero</small></span></button>
-          <label class="field run-cat"><span>Partida</span><select name="item" data-act-item>${layer.items().map((i) => `<option value="${i.id}"${i.id === run.itemId ? ' selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label>
-          <button type="button" class="source-btn source-danger" data-act="del">${icon('trash')}<span><strong>Eliminar recorrido</strong><small>Con su avance</small></span></button>
+        ${editable ? `<div class="run-acts">
+          ${full ? '' : act('paint', 'pencil', 'Pintar avance', 'btn-primary run-act-main')}
+          ${full ? '' : act('done', 'check', 'Marcar todo')}
+          ${f > 0 ? act('unpaint', 'undo', 'Quitar avance') : ''}
+        </div>
+        <div class="run-rows">
+          <button type="button" class="run-row" data-act="edit">${icon('ruler', 20)}<span>Distancia</span><b>${m != null ? len : 'Editar'}</b>${icon('pencil', 16)}</button>
+          <label class="run-row">${icon('tape', 20)}<span>Partida</span><select name="item" data-act-item aria-label="Partida">${layer.items().map((i) => `<option value="${i.id}"${i.id === run.itemId ? ' selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label>
+          <button type="button" class="run-row run-row-del" data-act="del">${icon('trash', 20)}<span>Eliminar recorrido</span></button>
         </div>` : ''}`,
     });
     el.querySelector('[data-act-item]')?.addEventListener('change', async (e) => {
       await layer.saveRun(run, { itemId: e.target.value });
-      toast('Partida cambiada', 'ok', { important: true });
+      close();
+      openRun(run); // con el nombre y el color de la partida nueva
     });
     el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
       const act = b.dataset.act;

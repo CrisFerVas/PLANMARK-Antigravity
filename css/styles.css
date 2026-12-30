@@ -2765,7 +2765,7 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .stage > svg.runs { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
 svg.runs polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 svg.runs .run-plan { stroke: var(--rc); stroke-width: calc(var(--px, 1) * 4px); opacity: .9; }
-svg.runs .run-done { stroke: #22c55e; stroke-width: calc(var(--px, 1) * 13px); opacity: .55; }
+svg.runs .run-done { stroke: var(--rc); stroke-width: calc(var(--px, 1) * 13px); opacity: .55; }
 svg.runs .run-painting { opacity: .75; }
 svg.runs .run-unpaint { stroke: #ef4444; stroke-width: calc(var(--px, 1) * 13px); opacity: .6; stroke-dasharray: calc(var(--px, 1) * 10px) calc(var(--px, 1) * 6px); }
 svg.runs .run-end { fill: var(--rc); r: calc(var(--px, 1) * 4px); }
@@ -2774,7 +2774,6 @@ svg.runs .run-handle { r: calc(var(--px, 1) * 8px); }
 svg.runs .run-vertex.first { r: calc(var(--px, 1) * 7px); fill: var(--rc); }
 .viewer-canvas.mode-run, .viewer-canvas.mode-runpaint { cursor: crosshair; }
 .run-dot { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--rc); }
-.run-dot-off { background: transparent; border: 3px dashed var(--rc); box-shadow: none; }
 .run-menu a.flyout-item { text-decoration: none; }
 .run-bar { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; width: min(560px, calc(100% - 20px)); padding: 8px 8px 8px 12px; border-radius: var(--radius-lg); background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
 .run-bar .run-swatch { width: 14px; height: 14px; flex: none; border-radius: 50%; }
@@ -2788,12 +2787,6 @@ svg.runs .run-vertex.first { r: calc(var(--px, 1) * 7px); fill: var(--rc); }
   .run-bar { bottom: 8px; padding: 4px 6px 4px 10px; width: min(620px, calc(100% - 20px)); }
   .run-bar .icon-btn { width: 40px; height: 40px; }
 }
-.run-sum { border: 1px solid var(--border); border-left: 4px solid var(--rc); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; display: grid; gap: 6px; }
-.run-sum-row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-small); }
-.run-sum-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.run-sum-bar > span { display: block; height: 100%; background: #22c55e; border-radius: inherit; }
-.run-sum-last { margin: 0; font-size: var(--fs-label); }
-.run-cat { margin: 4px 0 8px; }
 .run-colors { border: 0; padding: 0; margin: 0; }
 .run-color-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 .run-color { position: relative; width: 36px; height: 36px; cursor: pointer; }
@@ -2820,7 +2813,7 @@ svg.runs .run-vertex.first { r: calc(var(--px, 1) * 7px); fill: var(--rc); }
 .mt-item-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
 .mt-bar { height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 6px 0 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 35%, transparent); }
-.mt-bar > span { display: block; height: 100%; background: #22c55e; border-radius: inherit; }
+.mt-bar > span { display: block; height: 100%; background: var(--rc); border-radius: inherit; }
 .mt-item-nums { display: flex; gap: 6px 14px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .mt-noscale { color: var(--warn, #b45309); font-weight: 600; }
 .mt-item .run-dot, .mt-sheet .run-dot, .mt-item-list .run-dot { width: 14px; height: 14px; }
@@ -3039,3 +3032,23 @@ body { overflow-wrap: break-word; }
 @media (pointer: coarse) {
   .modal-backdrop:has(#dim-value) { place-items: start center; padding-top: clamp(8px, 14vh, 140px); }
 }
+
+/* Ficha de un recorrido de metrado (nº 278): cuánto va, qué se puede hacer y los datos de la línea, sin tener que desplazarse */
+.run-sum { display: grid; gap: 8px; margin-bottom: 16px; }
+.run-sum-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--fs-body); }
+.run-sum-pct { font-size: var(--fs-display); line-height: 1.1; white-space: nowrap; }
+.run-sum-bar { height: 12px; border-radius: 99px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.run-sum-bar > span { display: block; height: 100%; background: var(--rc); border-radius: inherit; }
+.run-sum-last { margin: 0; font-size: var(--fs-small); }
+.run-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.run-acts .btn { flex: 1 1 40%; min-width: 0; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.run-acts .run-act-main { flex-basis: 100%; min-height: 52px; font-size: var(--fs-body); }
+.run-rows { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.run-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 4px 14px; border: 0; background: none; color: var(--text); font: 500 var(--fs-body) var(--font); text-align: left; }
+.run-row + .run-row { border-top: 1px solid var(--border); }
+button.run-row { cursor: pointer; }
+.run-row svg { flex: none; color: var(--muted); }
+.run-row > span { flex: 1 0 auto; }
+.run-row > b { font-variant-numeric: tabular-nums; }
+.run-row select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 72%; margin: 0; padding-left: 0; border: 0; background-color: transparent; font-weight: 600; text-overflow: ellipsis; }
+.run-row-del, .run-row-del svg { color: var(--danger-text, var(--danger)); }

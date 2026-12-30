@@ -61,11 +61,11 @@ export const TUT_CUES = {
     ]
   },
   "metrar": {
-    "secs": 19,
+    "secs": 20,
     "cues": [
       [0, "Toca la wincha y crea una partida"],
       [5.6, "Traza el recorrido con el dedo"],
-      [12.7, "Elige Pintar avance"],
+      [12.8, "Elige Pintar avance"],
       [15, "Repasa lo que ya está instalado"]
     ]
   },

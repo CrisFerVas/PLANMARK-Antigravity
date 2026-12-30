@@ -2729,3 +2729,7 @@ en el mismo commit que el cambio.
 277. **Cambiar la distancia de un recorrido de metrado (v283)**. Un recorrido guardado no se podía corregir: había que borrarlo y trazarlo otra vez. Al tocarlo, «Editar distancia» (modo `runedit`): se arrastran sus puntos, con los metros en directo
     y lupa, o se toca el botón de los metros y se escribe la distancia (se mueve el extremo relleno, el último tocado, en la dirección de su tramo; si se saldría del plano, avisa). Lo pintado se queda en su sitio: al alargar por un extremo lo
     nuevo queda pendiente y al acortar se recorta; en un punto intermedio se conserva la proporción (`remapDone`). Con deshacer. Prueba en `metrados.test.mjs` (teléfono y PC).
+
+278. **Ficha de un recorrido de metrado más sencilla y avance del color de la línea (v284)**. Tenía seis bloques grandes iguales y no cabía en la pantalla. Ahora: el % en grande con «X m de Y m», un botón principal «Pintar avance», «Marcar todo» y «Quitar avance»
+    (solo los que sirven: completa no ofrece pintar; sin avance no ofrece quitar) y una lista corta con Distancia, Partida y Eliminar. Cabe entera, sin desplazarse. El avance se pinta del color de su partida (trazo ancho y translúcido sobre la línea fina),
+    también en las barras de la pantalla Metrados. Tutorial `metrar` grabado de nuevo. Prueba en `metrados.test.mjs` (teléfono y PC).
