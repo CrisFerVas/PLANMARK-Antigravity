@@ -41,20 +41,24 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
   };
   let drawnScale = 0, pinTimer = 0, appliedScale = 0, freezeTimer = 0;
   // Mientras cambia la escala, anotaciones y pines son capas ya dibujadas que la gráfica solo estira; sin esto las volvía a dibujar
-  // desde cero en cada fotograma. Al parar se dibujan una vez a su tamaño exacto y quedan nítidas (nº 261 y 262)
+  // desde cero en cada fotograma. Al parar se dibujan una vez a su tamaño exacto y quedan nítidas (nº 261 y 262).
+  // Con mucho zoom (p. ej. 16× en un plano A0), limitar el lado de la capa SVG a MAX_SVG_LAYER evita texturas gigantes en GPU.
+  const MAX_SVG_LAYER = 4096;
+  const targetLayerScale = (scale) => Math.min(scale, MAX_SVG_LAYER / Math.max(W, H, 1));
   let laidAt = 0;
-  const layOut = () => { // las anotaciones, al tamaño que tienen en pantalla: a tamaño de hoja la capa sería enorme
-    const scale = (laidAt = state.scale);
+  const layOut = () => { // las anotaciones, al tamaño que tienen en pantalla (con techo seguro para GPU)
+    const scale = (laidAt = targetLayerScale(state.scale));
     for (const svg of stage.querySelectorAll(':scope > .markups, :scope > .runs')) {
-      Object.assign(svg.style, { width: `${W * scale}px`, height: `${H * scale}px`, transformOrigin: '0 0', transform: `scale(${1 / scale})`, willChange: 'transform' });
+      Object.assign(svg.style, { width: `${W * scale}px`, height: `${H * scale}px`, transformOrigin: '0 0', transform: `scale(${1 / scale})` });
     }
   };
   const thaw = () => {
     stage.classList.remove('zooming');
-    if (laidAt !== state.scale) layOut();
+    if (laidAt !== targetLayerScale(state.scale)) layOut();
   };
   const freeze = () => {
-    const grown = state.scale / laidAt;
+    const next = targetLayerScale(state.scale);
+    const grown = laidAt ? next / laidAt : 0;
     if (!laidAt || grown > 4 || grown < 0.2) layOut(); // si cambia mucho se dibujan otra vez, para que no se vean borrosas
     stage.classList.add('zooming');
     clearTimeout(freezeTimer);

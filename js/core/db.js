@@ -193,27 +193,28 @@ export async function fileIsVideo(id) {
 
 /** Dirección de un archivo ya leído, o '' si aún no (sin esperar). */
 export const knownUrl = (id) => urlCache.get(id) || '';
-export async function fileUrl(id) {
-  if (!id) return '';
-  if (urlCache.has(id)) return urlCache.get(id);
+export async function fileBlob(id) {
+  if (!id) return null;
   const f = await db.get('files', id);
-  if (!f) return '';
+  if (!f) return null;
   if (!f.blob) {
     const blob = remoteFileFetcher ? await remoteFileFetcher(id).catch(() => null) : null;
-    if (!blob) return '';
+    if (!blob) return null;
     f.blob = blob;
     await db.applyRemote('files', f);
   }
-  const url = URL.createObjectURL(f.blob);
-  urlCache.set(id, url);
-  return url;
+  return f.blob;
 }
 
-/** Devuelve el contenido (Blob) de un archivo, descargándolo del servidor si hace falta. */
-export async function fileBlob(id) {
-  if (!id) return null;
-  if (!(await fileUrl(id))) return null;
-  return (await db.get('files', id))?.blob || null;
+export async function fileUrl(id) {
+  if (!id) return '';
+  if (urlCache.has(id)) return urlCache.get(id);
+  const blob = await fileBlob(id);
+  if (!blob) return '';
+  if (urlCache.has(id)) return urlCache.get(id);
+  const url = URL.createObjectURL(blob);
+  urlCache.set(id, url);
+  return url;
 }
 
 // ---------- Miniaturas de fotos (nº 177) ----------

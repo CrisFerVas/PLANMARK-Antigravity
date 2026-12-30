@@ -130,7 +130,12 @@ if [ -z "${PLANMARK_PRUEBA:-}" ] && { [ -z "$found" ] || [[ $ips != *" $found "*
   if [[ $D == *.duckdns.org ]]; then
     echo "En duckdns.org, escribe $ip en «current ip» de «${D%%.*}» y pulsa «update ip»."
   else
-    echo "En la web donde compraste el dominio, crea un registro de tipo A con el nombre «${D%%.*}» y el valor $ip."
+    dots=$(tr -dc '.' <<< "$D" | wc -c)
+    if [ "$dots" -le 1 ]; then
+      echo "En la web donde compraste el dominio, crea un registro de tipo A en la raíz («@») con el valor $ip."
+    else
+      echo "En la web donde compraste el dominio, crea un registro de tipo A con el nombre «${D%%.*}» y el valor $ip."
+    fi
   fi
   fail 'Cuando esté (de unos minutos a unas horas), repite: bash instalar.sh. Tus respuestas quedan guardadas.'
 fi
