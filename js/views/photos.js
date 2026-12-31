@@ -168,9 +168,9 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
             <button type="button" class="icon-btn ph-group-dl" data-dl-group="${k}" title="Descargar estas fotos" aria-label="Descargar las fotos de ${esc(nameOf(g))}">${icon('download', 20)}</button>
           </header>
           <div class="ph-grid">${g.photos.map((p) => `
-            <button type="button" class="ph-item" data-ph="${esc(p.id)}" title="${esc(p.title)}" aria-label="${p.video ? 'Vídeo' : 'Foto'}: ${esc(p.title)}">
-              <span class="ph-img"></span><span class="ph-src" aria-hidden="true">${icon(p.source, 14)}</span><span class="ph-check" aria-hidden="true">${icon('check', 16)}</span>
-            </button>`).join('')}</div>
+            <div role="button" tabindex="0" class="ph-item" data-ph="${esc(p.id)}" title="${esc(p.title)}" aria-label="${p.video ? 'Vídeo' : 'Foto'}: ${esc(p.title)}">
+              <span class="ph-img"></span><span class="ph-src" aria-hidden="true">${icon(p.source, 14)}</span><button type="button" class="ph-dl" data-dl-one="${esc(p.id)}" title="Descargar" aria-label="Descargar ${esc(p.title)}">${icon('download', 14)}</button><span class="ph-check" aria-hidden="true">${icon('check', 16)}</span>
+            </div>`).join('')}</div>
         </section>`;
     }).join('') || '<p class="muted ph-none">No hay fotos en esta carpeta.</p>';
     listEl.querySelectorAll('[data-ph]').forEach((b) => seer.observe(b));
@@ -180,6 +180,7 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
   // Mantener pulsada una foto empieza la selección con ella
   let hold = 0, held = false;
   listEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-dl-one]')) return;
     const b = e.target.closest('[data-ph]');
     clearTimeout(hold);
     held = false;
@@ -194,9 +195,23 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) listEl.addEventListener(type, () => clearTimeout(hold));
   listEl.addEventListener('contextmenu', (e) => e.target.closest('[data-ph]') && matchMedia('(pointer: coarse)').matches && e.preventDefault());
   listenWhile(root, document, 'scroll', () => clearTimeout(hold), { capture: true, passive: true });
+  listEl.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.target.closest('[data-dl-one]')) return;
+    const b = e.target.closest('[data-ph]');
+    if (!b) return;
+    e.preventDefault();
+    if (picking) toggle(b.dataset.ph);
+    else openPhoto(ctx, shownList(), b.dataset.ph);
+  });
   listEl.addEventListener('click', (e) => {
     if (held) {
       held = false;
+      return;
+    }
+    const one = e.target.closest('[data-dl-one]');
+    if (one) {
+      const entry = all.get(one.dataset.dlOne);
+      if (entry) save([entry], '');
       return;
     }
     const b = e.target.closest('[data-ph]');

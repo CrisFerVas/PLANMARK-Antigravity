@@ -80,6 +80,12 @@ for (const desktop of [false, true]) {
       assert.match(await page.textContent('#ph-sub'), /^3 fotos en Estación 01$/);
       names = await zipNames(await get(() => page.click('#ph-all')));
       assert.ok(names.length === 4 && names.every((n) => n.startsWith('Estación 01/')));
+      await page.waitForFunction(() => !document.querySelector('.toast.progress'));
+
+      // Descarga directa desde el icono superior derecho de una miniatura
+      const direct = await get(() => page.locator('.ph-item[title^="Tarea #"] .ph-dl').click());
+      assert.match(direct.suggestedFilename(), /^\d{4}-\d\d-\d\d-Tarea-\d+-Fuga-en-ducto_?-?01\.jpg$/);
+      await page.waitForFunction(() => !document.querySelector('.toast.progress'));
 
       // Elegir algunas: una sola baja como foto; varias, en .zip. Atrás sale de la selección
       await page.click('#ph-pick');

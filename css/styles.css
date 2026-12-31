@@ -3070,8 +3070,11 @@ button.run-row { cursor: pointer; }
 .ph-item { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
 .ph-img { position: absolute; inset: 0; }
 .ph-img :is(img, video) { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.ph-src, .ph-check { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-sm); }
+.ph-src, .ph-check, .ph-dl { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-sm); }
 .ph-src { left: 5px; bottom: 5px; background: rgba(1, 20, 60, .72); color: #fff; }
+.ph-dl { right: 5px; top: 5px; width: 28px; height: 28px; padding: 0; border: 0; background: rgba(1, 20, 60, .72); color: #fff; cursor: pointer; z-index: 2; }
+@media (hover: hover) and (pointer: fine) { .ph-dl:hover { background: var(--accent); color: var(--on-accent); } }
+.ph.picking .ph-dl { display: none; }
 .ph-check { display: none; right: 5px; top: 5px; border: 2px solid #fff; background: rgba(1, 20, 60, .45); color: transparent; }
 .ph.picking .ph-check { display: grid; }
 .ph-item.on .ph-check { background: var(--accent); color: var(--on-accent); }
