@@ -3124,4 +3124,8 @@ button.photo-stage { cursor: pointer; touch-action: manipulation; }
 .photo-stage.is-before { background: #b91c1c; border-color: rgba(255, 255, 255, .5); color: #fff; }
 .photo-stage.is-after { background: #15803d; border-color: rgba(255, 255, 255, .5); color: #fff; }
 @media (hover: hover) and (pointer: fine) { button.photo-stage:hover { filter: brightness(1.1); } }
+.home-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.home-install { flex: none; align-self: center; }
+.install-steps { margin: 8px 0 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-small); line-height: 1.45; }
+
 

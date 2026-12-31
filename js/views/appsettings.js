@@ -16,6 +16,7 @@ import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderFeedback } from './feedback.js';
 import { TUTORIALS, openTutorial } from '../core/tutorials.js';
+import { isInstalled, onInstallChange, triggerInstall } from '../core/install.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 const CONFIG_SECTIONS = [
@@ -188,9 +189,12 @@ export async function renderAppSettings(view, section = '') {
           <dl class="kv">
             <dt>Versión</dt><dd id="app-version">…</dd>
             <dt>Modo</dt><dd>${server ? `Equipo (servidor) · ${esc(session.user?.email || '')}` : 'Local: los datos están en este dispositivo'}</dd>
-            <dt>Instalada como app</dt><dd>${matchMedia('(display-mode: standalone)').matches ? 'Sí' : 'No (en el navegador)'}</dd>
+            <dt>Instalada como app</dt><dd id="install-state">${isInstalled() ? 'Sí' : 'No (en el navegador)'}</dd>
           </dl>
-          <button type="button" class="btn btn-sm" id="check-update">Buscar actualizaciones</button>
+          <div class="actions">
+            ${isInstalled() ? '' : `<button type="button" class="btn btn-primary btn-sm" id="install-app-cfg">${icon('download', 16)} Instalar app</button>`}
+            <button type="button" class="btn btn-sm" id="check-update">Buscar actualizaciones</button>
+          </div>
         </section>
 
         <section class="card config-card config-danger" id="sec-restablecer">
@@ -337,6 +341,19 @@ export async function renderAppSettings(view, section = '') {
 
   // Acerca de
   appVersion().then((v) => (view.querySelector('#app-version').textContent = v));
+  const installCfg = view.querySelector('#install-app-cfg');
+  if (installCfg) {
+    installCfg.addEventListener('click', () => triggerInstall());
+    const off = onInstallChange(() => {
+      if (!installCfg.isConnected) return off();
+      if (isInstalled()) {
+        installCfg.remove();
+        const st = view.querySelector('#install-state');
+        if (st) st.textContent = 'Sí';
+        off();
+      }
+    });
+  }
   view.querySelector('#check-update').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     try {

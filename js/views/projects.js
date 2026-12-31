@@ -5,6 +5,7 @@ import { session, roleOf, ROLE_LABELS } from '../core/sync.js';
 import { lastBackupAt } from './diagnostics.js';
 import { logError } from '../core/errors.js';
 import { addSelfToNewProjects } from '../core/profile.js';
+import { isInstalled, onInstallChange, triggerInstall } from '../core/install.js';
 
 const BACKUP_WARN_DAYS = 7;
 const NAG_KEY = 'obraplan.backupNagUntil';
@@ -130,6 +131,7 @@ export async function renderProjects(view) {
         <h1>${greeting()}</h1>
         <p>${esc(date.charAt(0).toUpperCase() + date.slice(1))}</p>
       </div>
+      ${isInstalled() ? '' : `<button type="button" class="btn btn-primary btn-sm home-install" id="install-app">${icon('download', 16)} Instalar app</button>`}
     </section>
     ${session.mode === 'server' ? '<div id="my-invites"></div>' : ''}
     ${projects.length === 0 ? `
@@ -199,6 +201,17 @@ export async function renderProjects(view) {
     if (url) img.src = url;
     else img.replaceWith(Object.assign(document.createElement('span'), { className: 'project-cover-pattern' }));
   });
+  const installBtn = view.querySelector('#install-app');
+  if (installBtn) {
+    installBtn.addEventListener('click', () => triggerInstall());
+    const off = onInstallChange(() => {
+      if (!installBtn.isConnected) return off();
+      if (isInstalled()) {
+        installBtn.remove();
+        off();
+      }
+    });
+  }
   view.querySelector('#project-search')?.addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();
     view.querySelectorAll('.project-card').forEach((c) => (c.hidden = !!q && !c.dataset.name.includes(q)));
