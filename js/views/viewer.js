@@ -1136,6 +1136,27 @@ export async function renderViewer(view, ctx, sheetId, params) {
     closeFlyouts();
     setMode('attach');
   };
+  // Calibrar escala y medir desde la barra principal (estilo Fieldwire)
+  const scaleGroup = view.querySelector('[data-vgroup="scale"]');
+  view.querySelector('#scale-rail-btn').onclick = () => {
+    const open = !scaleGroup.classList.contains('open');
+    closeFlyouts();
+    scaleGroup.classList.toggle('open', open);
+    view.querySelector('#scale-rail-btn').setAttribute('aria-expanded', String(open));
+  };
+  view.querySelector('#scale-calibrate').onclick = () => {
+    closeFlyouts();
+    openScale();
+  };
+  view.querySelector('#menu-calibrate').onclick = () => openScale();
+  view.querySelectorAll('[data-quick-measure]').forEach((b) =>
+    b.addEventListener('click', () => {
+      closeFlyouts();
+      if (state.mode !== 'draw') setMode('draw');
+      markup.setTool(b.dataset.quickMeasure);
+      syncMarkupBar();
+    })
+  );
   view.querySelector('#filter-links').onclick = (e) => {
     state.linksVisible = !state.linksVisible;
     e.currentTarget.classList.toggle('active', state.linksVisible);
