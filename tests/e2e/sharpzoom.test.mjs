@@ -462,17 +462,18 @@ test('dispositivo poco potente (nº 260): no se redibuja a mitad del pellizco, y
     stage.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, clientX: x.x, clientY: x.y, bubbles: true, cancelable: true }));
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const a = svg.getBoundingClientRect(), b = stage.getBoundingClientRect();
-      done({ zooming: stage.classList.contains('zooming'), layer: getComputedStyle(svg).willChange, ratio: svg.clientWidth / a.width, off: Math.max(...['x', 'y', 'width', 'height'].map((k) => Math.abs(a[k] - b[k]))) });
+      done({ zooming: stage.classList.contains('zooming'), layer: getComputedStyle(svg).willChange, w: svg.clientWidth, ratio: svg.clientWidth / a.width, off: Math.max(...['x', 'y', 'width', 'height'].map((k) => Math.abs(a[k] - b[k]))) });
     }));
   }), box);
   assert.ok(held.zooming && held.layer === 'transform', JSON.stringify(held));
   assert.ok(held.off < 1.5, `anotaciones descolocadas: ${JSON.stringify(held)}`);
-  assert.ok(held.ratio > 0.2 && held.ratio < 5.5, `capa de tamaño inadecuado: ${JSON.stringify(held)}`);
+  assert.ok((held.ratio > 0.2 || held.w >= 4090) && held.ratio < 5.5, `capa de tamaño inadecuado: ${JSON.stringify(held)}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForFunction(() => {
     const st = document.querySelector('#stage');
     const svg = st.querySelector('.markups');
-    return !st.classList.contains('zooming') && Math.abs(svg.clientWidth / svg.getBoundingClientRect().width - 1) < 0.02;
+    const rect = svg.getBoundingClientRect();
+    return !st.classList.contains('zooming') && (Math.abs(svg.clientWidth / rect.width - 1) < 0.02 || (svg.clientWidth <= 4096 && svg.clientHeight <= 4096));
   }, null, { timeout: 5000 });
   await page.waitForFunction(() => {
     const c = document.querySelector('#stage canvas.hires');

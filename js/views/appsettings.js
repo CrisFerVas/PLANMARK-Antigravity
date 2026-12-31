@@ -5,7 +5,7 @@ import { syncSelfMember } from '../core/profile.js';
 import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS, initials, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { appIcon } from '../core/appicons.js';
-import { session, syncNow } from '../core/sync.js';
+import { session, syncNow, syncWifiOnly, setSyncWifiOnly } from '../core/sync.js';
 import { photoQuality, setPhotoQuality } from '../media/media.js';
 import { FLASH_MODES } from '../media/camera.js';
 import { stampSettings, setStampSettings, stampText } from '../media/photostamp.js';
@@ -141,6 +141,8 @@ export async function renderAppSettings(view, section = '') {
           <label class="check-label stamp-opt"><input type="checkbox" id="stamp-on" ${stampSettings().on ? 'checked' : ''} />
             <span>Imprimir la fecha y la hora abajo a la izquierda de las fotos de la cámara <small class="muted">También con el botón del sello de la cámara. Las fotos de la galería no se marcan.</small></span></label>
           <div class="stamp-preview" aria-hidden="true"><span class="stamp-preview-tag" id="stamp-preview"></span></div>
+          <label class="check-label stamp-opt"><input type="checkbox" id="sync-wifi-only" ${syncWifiOnly() ? 'checked' : ''} />
+            <span>Subir fotos y planos grandes solo con Wi-Fi <small class="muted">En modo equipo, tareas, comentarios y metrados se sincronizan siempre; archivos mayores a 2 MB esperan al Wi-Fi.</small></span></label>
           <p class="muted small">Videos adjuntos: se reducen a 720p y 30 fps para que pesen poco.</p>
           <button type="button" class="btn btn-sm" id="forget-cams">Volver a detectar las cámaras del teléfono</button>
         </section>
@@ -280,6 +282,7 @@ export async function renderAppSettings(view, section = '') {
     setStampSettings({ on: e.target.checked });
     drawStamp();
   });
+  view.querySelector('#sync-wifi-only').addEventListener('change', (e) => setSyncWifiOnly(e.target.checked));
   view.querySelector('#forget-cams').addEventListener('click', () => {
     try {
       localStorage.removeItem('obraplan.cameraCaps');

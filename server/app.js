@@ -171,6 +171,27 @@ function mergeTask(winner, other) {
   return out;
 }
 
+// ---------- Fusión de metrados (Fase 1) ----------
+// Si dos personas pintan avances distintos de un mismo recorrido sin conexión, se combinan los tramos sin perder ninguno.
+function mergeRun(winner, other) {
+  if (JSON.stringify(winner.points) !== JSON.stringify(other.points)) return winner;
+  const eps = 1e-4;
+  const round = (v) => Math.round(v * 1e6) / 1e6;
+  const valid = (list) => rows(list)
+    .map((d) => ({ a: Math.max(0, Math.min(1, Number(d.a))), b: Math.max(0, Math.min(1, Number(d.b))), at: Number(d.at) || 0, by: String(d.by || '') }))
+    .filter((d) => Number.isFinite(d.a) && Number.isFinite(d.b) && d.b - d.a > eps);
+  const out = valid(winner.done);
+  for (const d of valid(other.done)) {
+    let pieces = [[d.a, d.b]];
+    for (const k of out) {
+      pieces = pieces.flatMap(([x, y]) => (k.b <= x || k.a >= y ? [[x, y]] : [[x, Math.max(x, k.a)], [Math.min(y, k.b), y]]));
+    }
+    for (const [x, y] of pieces) if (y - x > eps) out.push({ a: round(x), b: round(y), at: d.at, by: d.by });
+  }
+  out.sort((x, y) => x.a - y.a || x.at - y.at);
+  return { ...winner, done: out };
+}
+
 // ---------- Copias con solo los cambios (nº 210) ----------
 const STORE_RE = /^[a-z][a-z0-9]{0,40}$/;
 /** Número de filas cambiadas o borradas que trae una copia «delta». */
@@ -873,6 +894,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
               rev = existing.rev;
             }
             echo.add(key);
+          } else if (ch.store === 'markups' && data.type === 'run' && current.type === 'run' && existing.seq > (Number(cursors[projectId]) || 0)) {
+            if (rev >= existing.rev) data = mergeRun(data, current);
+            else {
+              data = mergeRun(current, data);
+              rev = existing.rev;
+            }
+            echo.add(key);
           } else if (rev < existing.rev) {
             echo.add(key); // la versión del servidor es más reciente
             continue;
@@ -1286,6 +1314,66 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
 
     if (parts[0] === 'backups') return backupRoutes(req, res, parts, user);
 
+    // /files/:id/part (subida reanudable por bloques para obra con señal inestable)
+    if (parts[0] === 'files' && parts.length === 3 && ID_RE.test(parts[1]) && parts[2] === 'part') {
+      const id = parts[1];
+      const projectId = String(req.headers['x-project-id'] || '');
+      if (!ID_RE.test(projectId)) throw new HttpError(400, 'Falta el proyecto');
+      const role = rolesMap(user.id).get(projectId);
+      if (!role) throw new HttpError(404, 'Proyecto no encontrado');
+      if (!canWrite(role, 'files')) throw new HttpError(403, 'No tienes permiso para subir archivos');
+      const existing = q.doc.get('files', id);
+      if (existing && existing.project_id !== projectId) throw new HttpError(409, 'Conflicto de identificador');
+      const dest = filePath(projectId, id);
+      const partPath = `${dest}.resume`;
+      const curSize = await sizeOf(partPath);
+      if (method === 'GET') return send(res, 200, { offset: curSize });
+      if (method === 'PATCH') {
+        const offset = Number(req.headers['x-upload-offset']);
+        const total = Number(req.headers['x-upload-total']);
+        if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(total) || total <= 0 || total > MAX_FILE) {
+          req.resume();
+          throw new HttpError(400, 'Cabeceras de subida no válidas');
+        }
+        if (offset !== curSize) {
+          req.resume();
+          return send(res, 409, { error: 'Desfase en la subida', offset: curSize });
+        }
+        const room = (await projectRoom(projectId, id)) + curSize;
+        if (total > room) {
+          req.resume();
+          throw new HttpError(507, `Este proyecto ha llegado a su límite de ${fmtGB(projectQuota)} en el servidor. Borra archivos que no necesites o avisa a quien lo gestiona.`);
+        }
+        const remaining = total - curSize;
+        const maxChunk = Math.min(16 * 1024 * 1024, remaining);
+        await checkDisk(remaining);
+        fs.mkdirSync(path.dirname(partPath), { recursive: true });
+        let written = 0;
+        const limit = new Transform({
+          transform(chunk, _enc, cb) {
+            written += chunk.length;
+            if (written > maxChunk) cb(new HttpError(413, 'Bloque demasiado grande'));
+            else cb(null, chunk);
+          },
+        });
+        try {
+          await pipeline(req, limit, fs.createWriteStream(partPath, { flags: curSize ? 'a' : 'w' }));
+        } catch (err) {
+          if (err.status) {
+            req.resume();
+            throw err;
+          }
+          throw new HttpError(400, 'La subida se interrumpió');
+        }
+        const nextOffset = curSize + written;
+        if (nextOffset >= total) {
+          fs.renameSync(partPath, dest);
+          return send(res, 200, { ok: true, complete: true, size: nextOffset });
+        }
+        return send(res, 200, { ok: true, complete: false, offset: nextOffset });
+      }
+    }
+
     // /files/:id
     if (parts[0] === 'files' && parts.length === 2 && ID_RE.test(parts[1])) {
       const id = parts[1];
@@ -1437,7 +1525,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     if (!origin || (origins !== '*' && !origins.has(origin))) return;
     res.setHeader('Access-Control-Allow-Origin', origins === '*' ? '*' : origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Project-Id');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Project-Id, X-Upload-Offset, X-Upload-Total');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader('Access-Control-Max-Age', '86400');
   }
@@ -1503,6 +1591,15 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     q.deleteOldResetCodes.run(Date.now());
     q.deleteOldInvitations.run(Date.now() - 30 * 86400000); // las caducadas se ven un mes, por si hay que renovarlas
     for (const { user_id: u } of q.backupUsers.all()) pruneBackups(u);
+    const filesRoot = path.join(dataDir, 'files');
+    const staleAt = Date.now() - 86400000;
+    if (fs.existsSync(filesRoot)) {
+      for (const e of fs.readdirSync(filesRoot, { recursive: true, withFileTypes: true })) {
+        if (!e.isFile() || !e.name.endsWith('.resume')) continue;
+        const fp = path.join(e.parentPath ?? e.path, e.name);
+        try { if (fs.statSync(fp).mtimeMs < staleAt) fs.rmSync(fp, { force: true }); } catch {}
+      }
+    }
   }), 3600000);
   const counters = setInterval(tidy(pruneCounters), 10 * 60000);
   cleanup.unref();

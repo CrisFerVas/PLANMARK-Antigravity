@@ -5,11 +5,32 @@ import { db, configureDB, enableTracking, setRemoteFileFetcher, removeProjectLoc
 import { setUserOverride } from './ui.js';
 
 const SESSION_KEY = 'obraplan.session';
+const WIFI_ONLY_KEY = 'obraplan.syncWifiOnly';
 const SYNC_INTERVAL = 15000;
 const BATCH = 150;
 const BATCH_BYTES = 8 * 1024 * 1024; // el servidor admite 25 MB por envío: con anotaciones grandes, 150 podían pasarse
+const RESUMABLE_FROM = 2 * 1024 * 1024; // archivos > 2 MB se suben por bloques reanudables (y esperan Wi-Fi si está activo)
+const CHUNK_BYTES = 1024 * 1024; // bloques de 1 MB para reanudar tras cortes de señal en obra
 let fullUntil = 0; // el servidor no tiene sitio para más archivos hasta entonces (nº 267)
 const REFUSED = [400, 403, 404, 409, 413]; // respuestas definitivas a una subida: repetirla no sirve
+
+/** ¿Esperar al Wi-Fi para subir fotos/planos grandes (> 2 MB) en modo equipo? */
+export function syncWifiOnly() {
+  try {
+    return localStorage.getItem(WIFI_ONLY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function setSyncWifiOnly(on) {
+  try {
+    if (on) localStorage.setItem(WIFI_ONLY_KEY, '1');
+    else localStorage.removeItem(WIFI_ONLY_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+  if (!on) syncNow();
+}
 
 export const session = {
   mode: 'local', // 'local' | 'server'
@@ -61,6 +82,7 @@ export async function api(path, { method = 'GET', body, raw, headers = {} } = {}
     const data = await res.json().catch(() => null); // null: respuesta sin JSON
     const err = new Error(data?.error || `Error ${res.status}`);
     err.status = res.status;
+    err.data = data;
     err.need = data?.need; // 'code': falta el segundo paso (nº 267)
     throw err;
   }
@@ -248,8 +270,52 @@ function startSync() {
   setRemoteFileFetcher((id) => api(`/files/${encodeURIComponent(id)}`));
   timer = setInterval(() => Date.now() >= retryAt && syncNow(), SYNC_INTERVAL);
   window.addEventListener('online', () => syncNow());
+  navigator.connection?.addEventListener?.('change', () => syncNow());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncNow());
   syncNow();
+}
+
+/** Sube un archivo: directo si es pequeño (≤ 2 MB) o por bloques reanudables de 1 MB si es grande. */
+async function uploadFile(file) {
+  const total = file.blob.size;
+  const baseHeaders = { 'X-Project-Id': file.projectId, 'Content-Type': 'application/octet-stream' };
+  if (total <= RESUMABLE_FROM) {
+    await api(`/files/${encodeURIComponent(file.id)}`, { method: 'PUT', raw: file.blob, headers: baseHeaders });
+    return;
+  }
+  const partUrl = `/files/${encodeURIComponent(file.id)}/part`;
+  let offset = 0;
+  try {
+    const st = await api(partUrl, { headers: { 'X-Project-Id': file.projectId } });
+    offset = Number(st?.offset) || 0;
+    if (offset > total) offset = 0;
+  } catch (err) {
+    if (err.status === 404) {
+      // Servidor anterior sin subida por bloques: envío clásico
+      await api(`/files/${encodeURIComponent(file.id)}`, { method: 'PUT', raw: file.blob, headers: baseHeaders });
+      return;
+    }
+    throw err;
+  }
+  let resyncs = 0;
+  while (offset < total) {
+    const end = Math.min(total, offset + CHUNK_BYTES);
+    try {
+      const r = await api(partUrl, {
+        method: 'PATCH',
+        raw: file.blob.slice(offset, end),
+        headers: { ...baseHeaders, 'X-Upload-Offset': String(offset), 'X-Upload-Total': String(total) },
+      });
+      if (r?.complete) return;
+      offset = Number(r?.offset) || end;
+    } catch (err) {
+      if (err.status === 409 && Number.isSafeInteger(err.data?.offset) && resyncs++ < 2) {
+        offset = err.data.offset;
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
 export async function syncNow() {
@@ -266,6 +332,7 @@ export async function syncNow() {
     const order = (e) => (e.store === 'projects' && e.op === 'put' ? 0 : 1);
     // Con el servidor sin espacio (nº 267) se envía todo lo demás; los archivos esperan aquí y se reintentan a la media hora
     const isFull = Date.now() < fullUntil;
+    const deferLargeOnCellular = syncWifiOnly() && navigator.connection?.type === 'cellular';
     const queue = (await db.outboxAll()).filter((e) => !isFull || e.store !== 'files' || e.op === 'del').sort((a, b) => order(a) - order(b) || a.at - b.at).slice(0, BATCH);
     const entries = [];
     let bytes = 0;
@@ -294,8 +361,9 @@ export async function syncNow() {
     const uploaded = new Set();
     let busy = false;
     for (const { entry, file } of uploads) {
+      if (deferLargeOnCellular && file.blob.size > RESUMABLE_FROM) continue; // espera al Wi-Fi
       try {
-        await api(`/files/${encodeURIComponent(file.id)}`, { method: 'PUT', raw: file.blob, headers: { 'X-Project-Id': file.projectId, 'Content-Type': 'application/octet-stream' } });
+        await uploadFile(file);
         uploaded.add(entry.key);
       } catch (err) {
         if (!err.status) throw err; // sin conexión: se reintentará
