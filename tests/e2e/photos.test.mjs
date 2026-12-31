@@ -87,6 +87,14 @@ for (const desktop of [false, true]) {
       assert.match(direct.suggestedFilename(), /^\d{4}-\d\d-\d\d-Tarea-\d+-Fuga-en-ducto_?-?01\.jpg$/);
       await page.waitForFunction(() => !document.querySelector('.toast.progress'));
 
+      // Plegar y desplegar un plano, una carpeta y todo el listado
+      await page.locator('.ph-group-fold').first().click();
+      assert.equal(await page.locator('.ph-group.collapsed').count(), 1);
+      await page.locator('.ph-folder-head').first().click();
+      assert.equal(await page.locator('.ph-folder.collapsed').count(), 1);
+      await page.click('#ph-fold-all'); // desplegar todo de nuevo
+      assert.equal(await page.locator('.ph-folder.collapsed, .ph-group.collapsed').count(), 0);
+
       // Elegir algunas: una sola baja como foto; varias, en .zip. Atrás sale de la selección
       await page.click('#ph-pick');
       await page.waitForSelector('.ph-bar');
