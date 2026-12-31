@@ -358,7 +358,7 @@ async function renderView(ctx, task) {
         <h4>Fotos y vídeos <span class="muted small">${task.photoIds.length}</span></h4>
         <div class="photos">${media.map((m, i) => {
           const stg = !m.video ? (task.photoStages?.[task.photoIds[i]] || '') : '';
-          return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}${stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}</div>`;
+          return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}${stg ? `<span class="photo-stage-tag is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}</div>`;
         }).join('')}</div>
       </section>` : ''}
 
@@ -539,7 +539,7 @@ async function renderEdit(ctx, task) {
             return `
             <div class="photo${m.video ? ' is-video' : ''}">
               ${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}
-              ${stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}
+              ${stg ? `<span class="photo-stage-tag is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}
               <button class="photo-del write" data-delphoto="${id}" aria-label="Eliminar">✕</button>
             </div>`;
           }).join('')}

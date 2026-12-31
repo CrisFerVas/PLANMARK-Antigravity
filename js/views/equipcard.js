@@ -171,7 +171,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
       ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => {
         const stg = !m.video ? (doc?.photoStages?.[m.id] || '') : '';
-        return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}${stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}
+        return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}${stg ? `<span class="photo-stage-tag is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}
         ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`;
       }).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
       <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm${item.places.length ? '' : ' btn-primary'}" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
