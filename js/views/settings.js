@@ -1,4 +1,4 @@
-import { db, exportProject, todayISO } from '../core/db.js';
+import { db, exportProject, todayISO, saveFile, deleteFile, fileUrl } from '../core/db.js';
 import { esc, toast, download } from '../core/ui.js';
 import { session, isAdmin, isOwner } from '../core/sync.js';
 import { mountScaleCard } from './scaledialogs.js';
@@ -30,6 +30,15 @@ export function renderSettings(view, ctx) {
         <button class="btn btn-primary">Guardar</button>
         </fieldset>
       </form>
+
+      <section class="card" id="logos-card">
+        <h3>Logos para informes y partes</h3>
+        <p class="muted small">Aparecen en la cabecera del informe fotográfico (PDF y Word) y al imprimir partes diarios o inspecciones.</p>
+        ${adminNote}
+        <fieldset class="plain" ${lock}>
+          <div class="logo-slots" id="logo-slots"></div>
+        </fieldset>
+      </section>
 
       <section class="card" id="scale-card"></section>
 
@@ -65,6 +74,7 @@ export function renderSettings(view, ctx) {
     </div>`;
 
   mountScaleCard(view.querySelector('#scale-card'), ctx);
+  mountLogosCard(view.querySelector('#logo-slots'), ctx, admin);
   view.querySelector('#project-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));
@@ -105,6 +115,58 @@ export function renderSettings(view, ctx) {
     const { deleteProjectDialog } = await import('../project/projectactions.js');
     deleteProjectDialog(p, { onDeleted: () => (location.hash = '#/') });
   });
+}
+
+const LOGO_SLOTS = [
+  { id: 'company', key: 'logoCompanyId', label: 'Logo de empresa', fileName: 'logo-empresa' },
+  { id: 'client', key: 'logoClientId', label: 'Logo de cliente', fileName: 'logo-cliente' },
+];
+
+/** Subir o quitar el logo de empresa y el del cliente para informes y partes. */
+function mountLogosCard(box, ctx, admin) {
+  if (!box) return;
+  const paint = async () => {
+    const urls = await Promise.all(LOGO_SLOTS.map((s) => (ctx.project[s.key] ? fileUrl(ctx.project[s.key]).catch(() => '') : '')));
+    box.innerHTML = LOGO_SLOTS.map((s, i) => `
+      <div class="logo-slot" data-logo-slot="${s.id}">
+        <span class="logo-slot-label">${s.label}</span>
+        <div class="logo-preview">${urls[i] ? `<img src="${urls[i]}" alt="${s.label}" />` : '<span class="muted small">Sin logo</span>'}</div>
+        <div class="logo-slot-actions">
+          <input type="file" accept="image/*" hidden data-logo-file="${s.id}" />
+          <button type="button" class="btn btn-sm" data-logo-pick="${s.id}" ${admin ? '' : 'disabled'}>${urls[i] ? 'Cambiar' : 'Subir'}</button>
+          ${urls[i] ? `<button type="button" class="btn btn-sm" data-logo-del="${s.id}" ${admin ? '' : 'disabled'}>Quitar</button>` : ''}
+        </div>
+      </div>`).join('');
+    if (!admin) return;
+    for (const s of LOGO_SLOTS) {
+      const input = box.querySelector(`[data-logo-file="${s.id}"]`);
+      box.querySelector(`[data-logo-pick="${s.id}"]`)?.addEventListener('click', () => input?.click());
+      input?.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) return toast('Elige una imagen (PNG, JPG o WebP)', 'error');
+        const ext = (file.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 6) || 'png';
+        const prev = ctx.project[s.key];
+        const id = await saveFile(ctx.project.id, file, `${s.fileName}.${ext}`);
+        ctx.project[s.key] = id;
+        ctx.project.updatedAt = Date.now();
+        await db.put('projects', ctx.project);
+        if (prev && prev !== id) await deleteFile(prev).catch(() => {});
+        toast(`${s.label} guardado`);
+        paint();
+      });
+      box.querySelector(`[data-logo-del="${s.id}"]`)?.addEventListener('click', async () => {
+        const prev = ctx.project[s.key];
+        ctx.project[s.key] = '';
+        ctx.project.updatedAt = Date.now();
+        await db.put('projects', ctx.project);
+        if (prev) await deleteFile(prev).catch(() => {});
+        toast(`${s.label} quitado`);
+        paint();
+      });
+    }
+  };
+  paint();
 }
 
 // ---------- Avisos de tareas ----------

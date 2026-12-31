@@ -356,7 +356,10 @@ async function renderView(ctx, task) {
       ${task.photoIds.length ? `
       <section class="drawer-section">
         <h4>Fotos y vídeos <span class="muted small">${task.photoIds.length}</span></h4>
-        <div class="photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}</div>`).join('')}</div>
+        <div class="photos">${media.map((m, i) => {
+          const stg = !m.video ? (task.photoStages?.[task.photoIds[i]] || '') : '';
+          return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}${stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}</div>`;
+        }).join('')}</div>
       </section>` : ''}
 
       <section class="drawer-section">
@@ -502,11 +505,16 @@ async function renderEdit(ctx, task) {
       <section class="drawer-section">
         <h4>Fotos y vídeos <span class="muted small">${task.photoIds.length || ''}</span></h4>
         <div class="photos">
-          ${media.map((m, i) => `
+          ${media.map((m, i) => {
+            const id = task.photoIds[i];
+            const stg = !m.video ? (task.photoStages?.[id] || '') : '';
+            return `
             <div class="photo${m.video ? ' is-video' : ''}">
               ${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}
-              <button class="photo-del write" data-delphoto="${task.photoIds[i]}" aria-label="Eliminar">✕</button>
-            </div>`).join('')}
+              ${m.video ? '' : `<button type="button" class="photo-stage${stg ? ` is-${stg}` : ''} write" data-stagephoto="${esc(id)}" title="Marcar como Antes o Después">${stg === 'before' ? 'Antes' : stg === 'after' ? 'Después' : 'Antes/Desp.'}</button>`}
+              <button class="photo-del write" data-delphoto="${id}" aria-label="Eliminar">✕</button>
+            </div>`;
+          }).join('')}
           <button class="photo-add write" data-act="photo">＋<small>Foto o vídeo</small></button>
         </div>
       </section>
@@ -614,12 +622,26 @@ async function renderEdit(ctx, task) {
     await save(ids.length > 1 ? `${ids.length} fotos o vídeos añadidos` : 'Foto o vídeo añadido');
   });
   bindPhotoViewer(ctx, task, true);
+  drawer.querySelectorAll('[data-stagephoto]').forEach((b) =>
+    b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = b.dataset.stagephoto;
+      const cur = task.photoStages?.[id] || '';
+      const next = cur === '' ? 'before' : cur === 'before' ? 'after' : '';
+      const stages = { ...(task.photoStages || {}) };
+      if (next) stages[id] = next;
+      else delete stages[id];
+      task.photoStages = stages;
+      await save(next === 'before' ? 'Foto marcada como Antes' : next === 'after' ? 'Foto marcada como Después' : 'Etiqueta Antes/Después quitada');
+    })
+  );
   drawer.querySelectorAll('[data-delphoto]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Eliminar esta foto o vídeo?'))) return;
       await deleteFile(b.dataset.delphoto);
       await deletePhotoMarkups(ctx.project.id, b.dataset.delphoto);
       task.photoIds = task.photoIds.filter((id) => id !== b.dataset.delphoto);
+      if (task.photoStages) delete task.photoStages[b.dataset.delphoto];
       await save('Foto o vídeo eliminado');
     })
   );

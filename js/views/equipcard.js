@@ -145,8 +145,14 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <label>Descripción <input id="eq-name" value="${esc(doc?.name || '')}" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" ${editable ? '' : 'readonly'} /></label>
       <label>Notas <textarea id="eq-notes" rows="3" placeholder="Marca, modelo, serie, observaciones…" ${editable ? '' : 'readonly'}>${esc(doc?.notes || '')}</textarea></label>
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
-      ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}
-        ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
+      ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => {
+        const stg = !m.video ? (doc?.photoStages?.[m.id] || '') : '';
+        const stageEl = m.video ? '' : editable
+          ? `<button type="button" class="photo-stage${stg ? ` is-${stg}` : ''}" data-photo-stage="${esc(m.id)}" title="Marcar como Antes o Después">${stg === 'before' ? 'Antes' : stg === 'after' ? 'Después' : 'Antes/Desp.'}</button>`
+          : stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : '';
+        return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}${stageEl}
+        ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`;
+      }).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
       <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm${item.places.length ? '' : ' btn-primary'}" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
       ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
         <div class="eq-place-row">
@@ -228,9 +234,22 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     });
     box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () =>
       openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable)));
+    box.querySelectorAll('[data-photo-stage]').forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = b.dataset.photoStage;
+      const cur = item.doc?.photoStages?.[id] || '';
+      const next = cur === '' ? 'before' : cur === 'before' ? 'after' : '';
+      const photoStages = { ...(item.doc?.photoStages || {}) };
+      if (next) photoStages[id] = next;
+      else delete photoStages[id];
+      await save({ photoStages });
+      paint();
+    }));
     box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Quitar esta foto? Se eliminará del dispositivo.'))) return;
-      await save({ photoIds: item.doc.photoIds.filter((id) => id !== b.dataset.photoDel) });
+      const photoStages = { ...(item.doc?.photoStages || {}) };
+      delete photoStages[b.dataset.photoDel];
+      await save({ photoIds: item.doc.photoIds.filter((id) => id !== b.dataset.photoDel), photoStages });
       await queue;
       // La foto puede seguir en otro elemento (copias de la v177, nº 172)
       const others = (await equipDocs(ctx.project.id)).some((d) => d.id !== item.doc.id && (d.photoIds || []).includes(b.dataset.photoDel));
