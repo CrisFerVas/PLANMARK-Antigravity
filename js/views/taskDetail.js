@@ -401,20 +401,48 @@ async function renderView(ctx, task) {
   bindComments(ctx, task, me, () => renderDrawer(ctx, task));
 }
 
-/** Al tocar una foto de la tarea: verla con zoom (y anotarla si se puede modificar la tarea). */
+/** Al tocar una foto de la tarea: verla con zoom (y anotarla o marcarla Antes/Después si se puede modificar la tarea). */
 function bindPhotoViewer(ctx, task, editable) {
   drawer.querySelectorAll('[data-photo]').forEach((img) =>
     img.addEventListener('click', () => {
       const fileId = task.photoIds[Number(img.dataset.photo)];
       const isVid = img.tagName === 'VIDEO';
       const show = () => {
+        const curStage = () => task.photoStages?.[fileId] || '';
+        const stageHTML = (s) => (isVid ? '' : editable
+          ? `<div class="pv-stage-pick" role="group" aria-label="Etiqueta Antes o Después">
+              <button type="button" class="btn btn-sm${s === 'before' ? ' is-before' : ''}" data-set-stage="before" aria-pressed="${s === 'before'}">${s === 'before' ? '✓ ' : ''}Antes</button>
+              <button type="button" class="btn btn-sm${s === 'after' ? ' is-after' : ''}" data-set-stage="after" aria-pressed="${s === 'after'}">${s === 'after' ? '✓ ' : ''}Después</button>
+            </div>`
+          : s ? `<div class="pv-stage-pick"><span class="photo-stage-pill is-${s}">${s === 'before' ? 'Antes' : 'Después'}</span></div>` : '');
+        const hasInfo = !isVid && (editable || !!curStage());
         const { el, close } = modal({
           title: `${isVid ? 'Vídeo' : 'Foto'} ${Number(img.dataset.photo) + 1} · Tarea #${task.number}`,
           full: true,
           body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="tp-photo"></div></div>
-            ${editable && !isVid ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
+            ${hasInfo ? `<div class="pv-info"><div id="tp-stage">${stageHTML(curStage())}</div>${editable ? '<div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div>' : ''}</div>` : ''}</div>`,
         });
         mountAnnotatedPhoto(el.querySelector('#tp-photo'), ctx, fileId, { zoomable: true });
+        const bindStage = () => {
+          el.querySelectorAll('[data-set-stage]').forEach((b) => b.addEventListener('click', async () => {
+            const target = b.dataset.setStage;
+            const next = curStage() === target ? '' : target;
+            const stages = { ...(task.photoStages || {}) };
+            if (next) stages[fileId] = next;
+            else delete stages[fileId];
+            task.photoStages = stages;
+            const box = el.querySelector('#tp-stage');
+            if (box) {
+              box.innerHTML = stageHTML(next);
+              bindStage();
+            }
+            const me = userName();
+            await saveTask(task, next === 'before' ? 'Foto marcada como Antes' : next === 'after' ? 'Foto marcada como Después' : 'Etiqueta Antes/Después quitada', me);
+            notify(ctx, task);
+            if (drawer?.dataset.task === task.id) renderDrawer(ctx, task);
+          }));
+        };
+        bindStage();
         el.querySelector('#tp-annotate')?.addEventListener('click', async () => {
           await openPhotoAnnotator(ctx, fileId);
           close();
@@ -511,7 +539,7 @@ async function renderEdit(ctx, task) {
             return `
             <div class="photo${m.video ? ' is-video' : ''}">
               ${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}
-              ${m.video ? '' : `<button type="button" class="photo-stage${stg ? ` is-${stg}` : ''} write" data-stagephoto="${esc(id)}" title="Marcar como Antes o Después">${stg === 'before' ? 'Antes' : stg === 'after' ? 'Después' : 'Antes/Desp.'}</button>`}
+              ${stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}
               <button class="photo-del write" data-delphoto="${id}" aria-label="Eliminar">✕</button>
             </div>`;
           }).join('')}
@@ -622,19 +650,6 @@ async function renderEdit(ctx, task) {
     await save(ids.length > 1 ? `${ids.length} fotos o vídeos añadidos` : 'Foto o vídeo añadido');
   });
   bindPhotoViewer(ctx, task, true);
-  drawer.querySelectorAll('[data-stagephoto]').forEach((b) =>
-    b.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const id = b.dataset.stagephoto;
-      const cur = task.photoStages?.[id] || '';
-      const next = cur === '' ? 'before' : cur === 'before' ? 'after' : '';
-      const stages = { ...(task.photoStages || {}) };
-      if (next) stages[id] = next;
-      else delete stages[id];
-      task.photoStages = stages;
-      await save(next === 'before' ? 'Foto marcada como Antes' : next === 'after' ? 'Foto marcada como Después' : 'Etiqueta Antes/Después quitada');
-    })
-  );
   drawer.querySelectorAll('[data-delphoto]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Eliminar esta foto o vídeo?'))) return;

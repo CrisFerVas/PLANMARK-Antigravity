@@ -22,7 +22,7 @@ import { askNewCategory, catOptions, noSpaceAfterDot } from './equipdialogs.js';
  * Visor de las fotos y vídeos de un elemento (nº 178, 193): se pasa de una a otra deslizando (sin zoom), con ‹ › o con las
  * flechas del teclado; cada una se puede descargar y, si es foto, anotar.
  */
-function openEquipPhoto(ctx, item, fileId, index, editable) {
+function openEquipPhoto(ctx, item, fileId, index, editable, onStage = null) {
   const ids = () => item.doc?.photoIds || [];
   let i = Math.max(0, ids().indexOf(fileId));
   if (ids()[i] !== fileId) i = Math.min(index, Math.max(0, ids().length - 1));
@@ -50,15 +50,39 @@ function openEquipPhoto(ctx, item, fileId, index, editable) {
     titleEl.textContent = `${item.display} · ${kind} ${i + 1}${n > 1 ? ` de ${n}` : ''}`;
     const base = `${fileSafe(item.display) || 'equipo'}_${String(i + 1).padStart(2, '0')}`;
     const dl = icon('download');
+    const curStage = () => item.doc?.photoStages?.[id] || '';
+    const stageHTML = (s) => (isVid ? '' : editable
+      ? `<div class="pv-stage-pick" role="group" aria-label="Etiqueta Antes o Después">
+          <button type="button" class="btn btn-sm${s === 'before' ? ' is-before' : ''}" data-set-stage="before" aria-pressed="${s === 'before'}">${s === 'before' ? '✓ ' : ''}Antes</button>
+          <button type="button" class="btn btn-sm${s === 'after' ? ' is-after' : ''}" data-set-stage="after" aria-pressed="${s === 'after'}">${s === 'after' ? '✓ ' : ''}Después</button>
+        </div>`
+      : s ? `<div class="pv-stage-pick"><span class="photo-stage-pill is-${s}">${s === 'before' ? 'Antes' : 'Después'}</span></div>` : '');
     // Los botones van desde el principio (si la barra apareciera después, la foto ya estaría encajada sin ella)
     root.innerHTML = `<div class="pv-stage"><div class="pv-photo" id="eq-pv"></div>
         ${n > 1 ? `<button type="button" class="pv-nav prev" aria-label="Foto anterior" ${i === 0 ? 'disabled' : ''}>‹</button>
           <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${i === n - 1 ? 'disabled' : ''}>›</button>
           <div class="pv-dots">${list.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>` : ''}</div>
-      <div class="pv-info"><div class="pv-actions" id="eq-pv-actions">
+      <div class="pv-info"><div id="eq-pv-stage">${stageHTML(curStage())}</div><div class="pv-actions" id="eq-pv-actions">
         <button type="button" class="btn" data-pv-dl="original">${dl} <span>Descargar</span></button>
         ${editable && !isVid ? '<button type="button" class="btn btn-primary" data-pv-annotate>✎ Anotar foto</button>' : ''}
       </div></div>`;
+    const bindStage = () => {
+      root.querySelectorAll('[data-set-stage]').forEach((b) => b.addEventListener('click', () => {
+        const target = b.dataset.setStage;
+        const next = curStage() === target ? '' : target;
+        const photoStages = { ...(item.doc?.photoStages || {}) };
+        if (next) photoStages[id] = next;
+        else delete photoStages[id];
+        if (item.doc) item.doc.photoStages = photoStages;
+        const box = root.querySelector('#eq-pv-stage');
+        if (box) {
+          box.innerHTML = stageHTML(next);
+          bindStage();
+        }
+        onStage?.(photoStages);
+      }));
+    };
+    bindStage();
     const actions = root.querySelector('#eq-pv-actions');
     const original = () => downloadOriginal(id, base);
     actions.querySelector('[data-pv-dl="original"]').addEventListener('click', original);
@@ -147,10 +171,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
       ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => {
         const stg = !m.video ? (doc?.photoStages?.[m.id] || '') : '';
-        const stageEl = m.video ? '' : editable
-          ? `<button type="button" class="photo-stage${stg ? ` is-${stg}` : ''}" data-photo-stage="${esc(m.id)}" title="Marcar como Antes o Después">${stg === 'before' ? 'Antes' : stg === 'after' ? 'Después' : 'Antes/Desp.'}</button>`
-          : stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : '';
-        return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}${stageEl}
+        return `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}${stg ? `<span class="photo-stage is-${stg}">${stg === 'before' ? 'Antes' : 'Después'}</span>` : ''}
         ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`;
       }).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
       <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm${item.places.length ? '' : ' btn-primary'}" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
@@ -233,18 +254,9 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       paint();
     });
     box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () =>
-      openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable)));
-    box.querySelectorAll('[data-photo-stage]').forEach((b) => b.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const id = b.dataset.photoStage;
-      const cur = item.doc?.photoStages?.[id] || '';
-      const next = cur === '' ? 'before' : cur === 'before' ? 'after' : '';
-      const photoStages = { ...(item.doc?.photoStages || {}) };
-      if (next) photoStages[id] = next;
-      else delete photoStages[id];
-      await save({ photoStages });
-      paint();
-    }));
+      openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable, (photoStages) => {
+        save({ photoStages }).then(() => paint());
+      })));
     box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Quitar esta foto? Se eliminará del dispositivo.'))) return;
       const photoStages = { ...(item.doc?.photoStages || {}) };
