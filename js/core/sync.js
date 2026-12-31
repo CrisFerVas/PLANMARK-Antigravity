@@ -360,8 +360,12 @@ export async function syncNow() {
     // Un archivo sólo sale de la bandeja cuando su contenido se ha subido.
     const uploaded = new Set();
     let busy = false;
+    let deferred = false;
     for (const { entry, file } of uploads) {
-      if (deferLargeOnCellular && file.blob.size > RESUMABLE_FROM) continue; // espera al Wi-Fi
+      if (deferLargeOnCellular && file.blob.size > RESUMABLE_FROM) {
+        deferred = true;
+        continue; // espera al Wi-Fi
+      }
       try {
         await uploadFile(file);
         uploaded.add(entry.key);
@@ -417,7 +421,7 @@ export async function syncNow() {
     if (remote) emit('remote-change', remote);
     session.lastSync = Date.now();
     session.pending = await db.outboxCount();
-    if (session.pending > 0 && !busy && (entries.length === BATCH || bytes > BATCH_BYTES)) again = true;
+    if (session.pending > 0 && !busy && !deferred && (entries.length === BATCH || bytes > BATCH_BYTES)) again = true;
     if (res.more) again = true; // el servidor envía los cambios por páginas: quedan más (nº 209)
     if (busy) backOff();
     else {

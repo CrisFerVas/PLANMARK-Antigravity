@@ -273,7 +273,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const markupBar = view.querySelector('#markup-bar');
   const lastOfGroup = {};
   function closeFlyouts() {
-    view.querySelectorAll('.rail-group.open').forEach((g) => g.classList.remove('open'));
+    view.querySelectorAll('.rail-group.open').forEach((g) => {
+      g.classList.remove('open');
+      g.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
+    });
   }
   const markupBtn = view.querySelector('#markup-mode');
   const currentSheet = () => ctx.sheet(sheet.id) || sheet;

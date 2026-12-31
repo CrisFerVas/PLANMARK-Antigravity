@@ -218,10 +218,11 @@ export async function renderProjects(view) {
   });
 
   view.querySelector('#backup-now')?.addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
     const { doDeviceBackup } = await import('../backup/backupui.js');
     if (await doDeviceBackup()) view.querySelector('#backup-warning')?.remove();
-    else e.target.disabled = false;
+    else btn.disabled = false;
   });
   view.querySelector('#backup-later')?.addEventListener('click', () => {
     try {

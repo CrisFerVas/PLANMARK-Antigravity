@@ -355,7 +355,8 @@ export async function renderAppSettings(view, section = '') {
     });
   }
   view.querySelector('#check-update').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       await reg?.update();
@@ -363,7 +364,7 @@ export async function renderAppSettings(view, section = '') {
     } catch {
       toast('No se pudo comprobar (¿sin conexión?)', 'error', { key: 'update-check' });
     } finally {
-      e.target.disabled = false;
+      btn.disabled = false;
     }
   });
 

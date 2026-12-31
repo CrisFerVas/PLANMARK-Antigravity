@@ -153,8 +153,8 @@ export async function printForm(form, project, members = []) {
   const photoIds = (await Promise.all(form.photoIds.map(async (id) => ((await fileIsVideo(id)) ? null : id)))).filter(Boolean); // los vídeos no se imprimen
   const photos = await Promise.all(photoIds.map(fileUrl));
   const signature = form.signature?.fileId ? await fileUrl(form.signature.fileId) : '';
-  const logoCompany = project.logoCompanyId ? await fileUrl(project.logoCompanyId) : '';
-  const logoClient = project.logoClientId ? await fileUrl(project.logoClientId) : '';
+  const logoCompany = project?.logoCompanyId ? await fileUrl(project.logoCompanyId).catch(() => '') : '';
+  const logoClient = project?.logoClientId ? await fileUrl(project.logoClientId).catch(() => '') : '';
   const valueHTML = (fd) => {
     const v = form.values[fd.id];
     if (fd.type === 'check') {

@@ -93,23 +93,28 @@ export function renderSettings(view, ctx) {
     toast('Categorías guardadas');
   });
   view.querySelector('#export').addEventListener('click', async (e) => {
-    e.target.disabled = true;
-    e.target.textContent = 'Exportando...';
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Exportando...';
     try {
       const data = await exportProject(p.id);
       const name = p.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
       download(`obraplan-${name}-${todayISO()}.json`, JSON.stringify(data), 'application/json');
       toast('Proyecto exportado');
     } finally {
-      e.target.disabled = false;
-      e.target.textContent = '⇩ Exportar proyecto (.json)';
+      btn.disabled = false;
+      btn.textContent = '⇩ Exportar (.json)';
     }
   });
   view.querySelector('#backup-zip').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
-    const { downloadProjectBackup } = await import('../project/projectactions.js');
-    await downloadProjectBackup(p);
-    e.target.disabled = false;
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const { downloadProjectBackup } = await import('../project/projectactions.js');
+      await downloadProjectBackup(p);
+    } finally {
+      btn.disabled = false;
+    }
   });
   view.querySelector('#delete')?.addEventListener('click', async () => {
     const { deleteProjectDialog } = await import('../project/projectactions.js');
@@ -127,6 +132,7 @@ function mountLogosCard(box, ctx, admin) {
   if (!box) return;
   const paint = async () => {
     const urls = await Promise.all(LOGO_SLOTS.map((s) => (ctx.project[s.key] ? fileUrl(ctx.project[s.key]).catch(() => '') : '')));
+    if (!box.isConnected) return;
     box.innerHTML = LOGO_SLOTS.map((s, i) => `
       <div class="logo-slot" data-logo-slot="${s.id}">
         <span class="logo-slot-label">${s.label}</span>
